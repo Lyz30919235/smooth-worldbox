@@ -6,9 +6,8 @@
 
 ## 当前状态
 
-- **已完成**：竞品与同类 Unity 项目调研、创新性评估、原版 `0.51.x` 并行管线定向反编译审计、本地 Steam 参考程序集同步（`game_refs/`，已被 `.gitignore` 隔离）、用户态 `.NET 8 SDK` + `ilspycmd` 安装、基础上下文文档建档及 v0.1 技术方案草案。
-- **尚未开始**：C# 模组源码编写、编译构建、游戏内安装验证与性能基准实测。
-- **待补全条件**：WSL 侧 GitHub SSH 公钥认证（用于完成首次 `git push`）、开源许可证确认及 v0.1 方案审批（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **已完成**：竞品调研与创新性评估、原版 `0.51.x` 并行管线定向反编译审计、本地 Steam 参考程序集同步（`game_refs/`，已被 `.gitignore` 隔离）、用户态 `.NET 8 SDK` + `ilspycmd` 安装、**MIT** 开源协议落地、`SmoothWorldBox v0.1` 源码实现与离线 `dotnet build -c Release` 零警告通过（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **验证中 / 待完成**：实机加载验证、大人口存档 A/B/A 压测热点采集与 GitHub 远端推送认证。
 
 ## 目标运行环境（规划）
 
@@ -29,4 +28,5 @@
 - 当前进度与下一步：[docs/context/NOW.md](docs/context/NOW.md)
 - 竞品拆解与创新性评估：[docs/research/IDEA_AND_INNOVATION.md](docs/research/IDEA_AND_INNOVATION.md)
 - 原版并行管线反编译审计：[docs/research/VANILLA_PARALLEL_AUDIT.md](docs/research/VANILLA_PARALLEL_AUDIT.md)
-- v0.1 技术实现方案（草案）：[docs/plans/V0_1_PLAN.md](docs/plans/V0_1_PLAN.md)
+- v0.1 技术实现方案：[docs/plans/V0_1_PLAN.md](docs/plans/V0_1_PLAN.md)
+- 开源许可证：[LICENSE](LICENSE)（MIT）

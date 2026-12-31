@@ -54,15 +54,16 @@ namespace SmoothWorldBox.Pilots
 
         public static void RegisterPatches(HarmonyGuard guard)
         {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             MethodInfo getGlobalPath = typeof(RegionPathFinder).GetMethod(
                 "getGlobalPath",
-                BindingFlags.Instance | BindingFlags.Public,
+                flags,
                 null,
                 new[] { typeof(WorldTile), typeof(WorldTile), typeof(bool) },
                 null);
             MethodInfo clearCache = typeof(RegionPathFinder).GetMethod(
                 "clearCache",
-                BindingFlags.Instance | BindingFlags.Public,
+                flags,
                 null,
                 Type.EmptyTypes,
                 null);

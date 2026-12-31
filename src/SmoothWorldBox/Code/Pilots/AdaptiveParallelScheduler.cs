@@ -45,10 +45,11 @@ namespace SmoothWorldBox.Pilots
 
         public static void RegisterPatches(HarmonyGuard guard)
         {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             MethodInfo actorsMethod = typeof(JobManagerBase<BatchActors, Actor>)
-                .GetMethod("updateBaseJobsParallel", BindingFlags.Instance | BindingFlags.Public);
+                .GetMethod("updateBaseJobsParallel", flags, null, new[] { typeof(float) }, null);
             MethodInfo buildingsMethod = typeof(JobManagerBase<BatchBuildings, Building>)
-                .GetMethod("updateBaseJobsParallel", BindingFlags.Instance | BindingFlags.Public);
+                .GetMethod("updateBaseJobsParallel", flags, null, new[] { typeof(float) }, null);
 
             HarmonyMethod prefix = new HarmonyMethod(typeof(AdaptiveParallelScheduler), nameof(Prefix_UpdateBaseJobsParallel));
 

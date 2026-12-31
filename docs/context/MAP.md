@@ -24,9 +24,9 @@
 | :--- | :--- | :--- | :--- |
 | 游戏名称 / Steam AppID | `WorldBox - God Simulator` / `1206560` | 本地 `appmanifest_1206560.acf` | 已核实（`2026-12-31`） |
 | Steam BuildID | `19962337` | 本地 `appmanifest_1206560.acf` | 已核实（`2026-12-31`） |
-| 游戏精确小版本号 | 资源最高版本 `0.51.2`（`Config.versionCodeText` 初始为空，运行时值待实机确认） | `globalgamemanagers` / `resources.assets` 与 `Config.cs` 反编译 | 部分核实（`2026-12-31`） |
+| 游戏精确小版本号 | **`0.51.2`**（已从实机 `Player.log` `Ver 0.51.2 0.51.2` 核实） | 本地 `Player.log` 与 `globalgamemanagers` | 已核实（`2026-12-31`） |
 | Unity 引擎版本 | `2022.3.60f1`（Mono 运行时） | `worldbox_Data/globalgamemanagers` | 已核实（`2026-12-31`） |
-| NeoModLoader 版本 | `1.2.0.1`（`0.51.+`） | 本地模组目录名；`NML/commit` 为 `02266fe8185d940c4065185de0a117c18975cf09` | 已核实（`2026-12-31`） |
+| NeoModLoader 版本 | `1.2.0.1`（`0.51.+`）；实机运行时 commit `2162ee77045826e73e2f8fc4967043a0e390159f`（静态旧缓存 `NML/commit` 为 `02266fe8185d940c4065185de0a117c18975cf09`） | 本地模组目录与 `Player.log`（启动时自动重新解压新依赖） | 已核实（`2026-12-31`） |
 | 关键游戏 Managed DLL | `Assembly-CSharp.dll`（含 `.pdb`）、`Assembly-CSharp-firstpass.dll`（含 `.pdb`）、`UnityEngine.CoreModule.dll`、`Unity.Mathematics.dll` | `game_refs/Managed/`（共 164 个文件） | 已核实（`2026-12-31`） |
 | Unity Burst / Jobs / Collections 包 | **未发现独立 DLL** | 本地 `Managed/` 文件列表筛选 | 已核实（`2026-12-31`） |
 | 关键 NML 文件与依赖 | `NeoModLoader.dll`（含 `.pdb`）、`Assembly-CSharp-Publicized.dll`、`NeoModLoader.xml`、`commit`；`Assemblies/`（23 个 DLL，含 `0Harmony.dll`、`Mono.Cecil.dll`、`Mono.Cecil.Pdb.dll`、`MonoMod.RuntimeDetour.dll`、`MonoMod.Utils.dll`、`Microsoft.CodeAnalysis.CSharp.dll`、`System.Buffers.dll`、`System.Collections.Immutable.dll`、`System.Memory.dll`、`System.Numerics.Vectors.dll`、`System.Runtime.CompilerServices.Unsafe.dll`、`System.Threading.Tasks.Extensions.dll`、`YamlDotNet.dll`） | `game_refs/NML/` | 已核实（`2026-12-31`） |
@@ -40,7 +40,7 @@
 | `<WORLDBOX_STEAM_DIR>/worldbox_Data/StreamingAssets/mods/NML/Assembly-CSharp-Publicized.dll` 及 `commit` | `game_refs/NML/` | 公开化反编译与补丁开发引用 |
 | `<WORLDBOX_STEAM_DIR>/worldbox_Data/StreamingAssets/mods/NML/Assemblies/*.dll` | `game_refs/NML/Assemblies/` | Harmony、Mono.Cecil、System.Buffers 等编译依赖 |
 | `<STEAM_WORKSHOP_DIR>/1206560/3080294469/NeoModLoader.xml` | `game_refs/NML/NeoModLoader.xml` | NeoModLoader XML 文档注释 |
-| （未来部署目标）`<WORLDBOX_STEAM_DIR>/Mods/<ModName>/` 或 `worldbox_Data/StreamingAssets/mods/` | 本地游戏运行目录 | **待核实**（不同版本 NML 的优先加载目录需实机确认） |
+| 部署目标（实机已核实） | `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/`（编译缓存 `NML/CompiledMods/SMOOTH_WORLDBOX.dll`） | `NeoModLoader.constants.Paths.ModsPath` 及实机 `Player.log` | 已核实（`2026-12-31`） |
 
 ## 4. 本地开发工具链状态
 
@@ -51,7 +51,7 @@
 | `dotnet` SDK | **已安装**（`8.0.428`，位于 `$HOME/.dotnet`） |
 | `ilspycmd` | **已安装**（`9.0.0.7889`，位于 `$HOME/.dotnet/tools`，运行需 `DOTNET_ROOT="$HOME/.dotnet"`） |
 | `mono` / `monodis` / `gh` | **未安装** |
-| Git 提交身份与远端 | 仓库本地 `.git/config` 已配置提交身份与 `origin` 远端（SSH，项目 `smooth-worldbox`）；推送认证状态见 [NOW.md](NOW.md) |
+| Git 提交身份与远端 | 仓库本地 `.git/config` 已配置提交身份与 `origin` 远端（项目 `smooth-worldbox`）；已通过 Windows 侧 HTTPS 凭据推送 `main`（详见 [NOW.md](NOW.md)） |
 
 ## 5. 原版并行相关符号索引
 

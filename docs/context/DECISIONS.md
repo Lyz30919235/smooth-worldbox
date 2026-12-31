@@ -40,10 +40,14 @@
 - **决定**：项目正式定名为 **SmoothWorldBox**（仓库名 `smooth-worldbox`），以**开源**方式发布，并配置 Git 远端仓库 `origin`（SSH，具体地址仅存本地 `.git/config`，不写入文档）。
 - **影响范围**：模组命名、仓库定位、后续 `mod.json` 声明及开源合规要求。
 
+### `DEC-007`：采用 MIT 开源许可证、确定 NML `GUID` 并直接部署实机验证
+- **日期**：`2026-12-31`
+- **来源**：用户明确指示（“MIT,你自己来”）
+- **决定**：采用 **MIT** 开源许可证（见根目录 [../../LICENSE](../../LICENSE)）；NML `GUID` 固定为 `smooth_worldbox`；允许直接将 `SmoothWorldBox v0.1` 部署至本地 Steam `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox` 并检查实机加载日志。
+- **影响范围**：仓库开源授权、`mod.json` 声明及实机验证流程。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）
 
-### `PROP-002`：开源许可证、NML `GUID` 与 v0.1 方案确认
-- **状态**：**待用户决定**
-- **待决项**：开源许可证类型（推荐 `MIT`，备选 `Apache-2.0` / `GPL-3.0`）、NML `GUID`（推荐 `smooth_worldbox`）以及 [../plans/V0_1_PLAN.md](../plans/V0_1_PLAN.md) 技术方案审批。
+- 当前无待决基础选项；`v0.2` 首个高收益并行子系统选型待 `v0.1` 实机 A/B/A 热点报告出炉后提交决策。

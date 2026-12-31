@@ -34,7 +34,7 @@ cp -u "$WORLDBOX_STEAM_DIR/worldbox_Data/StreamingAssets/mods/NML/Assemblies/"*.
 
 ## 流程 2：文档检查、Git 提交与远端推送
 
-- **状态**：**本地校验与提交已执行（`2026-12-31`）；`git push` 未执行（远端仓库尚未配置）**。
+- **状态**：**已执行并推送（`2026-12-31`）** — WSL 侧无 SSH 密钥，通过 Windows 侧已授权 `git.exe` 非交互 HTTPS 推送至 `smooth-worldbox` `main` 分支成功（WSL `git push` 仍需按需配 SSH 密钥）。
 - **提交前必查**：
   1. 确认未暂存 `game_refs/` 或二进制文件：`git status --short`。
   2. 确认新增/修改文档中无个人设备私有路径（用户名路径、本地挂载盘符路径、Steam userdata ID）及秘密信息。
@@ -50,8 +50,8 @@ git push origin main   # 仅在已配置 origin 远端后执行
 ## 流程 3：定向反编译原版并行管线与编译模组
 
 - **工具安装与定向反编译状态**：**已执行并验证（`2026-12-31`）** — 用户态安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（适配 .NET 8），已将 `Config`、`ParallelHelper`、`JobManagerBase`2、`BatchActors`、`BatchBuildings`、`DebugConfig`、`MapChunkManager`、`RegionPathFinder`、`AStarFinder`、`PathfinderTools`、`ActorManager`、`BuildingManager`、`MapBox` 等定向反编译至 `<SCRATCH_DIR>`（仓库外临时目录），审计结论见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
-- **模组离线编译与打包状态**：**已执行并验证（`2026-12-31`）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 临时目录打包结构核验通过。
-- **实机部署与游戏内加载状态**：**未执行（待用户部署验证）**。
+- **模组离线编译与打包状态**：**已执行并验证（`2026-12-31`）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包结构核验通过。
+- **实机部署与游戏内加载状态**：**已执行首轮实机加载验证（`2026-12-31`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，NML 成功编译 `SMOOTH_WORLDBOX.dll`（40 KB）并完成 `OnLoad → Init → PostInit`；首轮实机发现 `updateBaseJobsParallel` 在非公开运行时程序集中为 `internal`（已修复反射 `BindingFlags` 并重新部署，**修复后待重启游戏复验**）。
 
 ```bash
 export DOTNET_ROOT="$HOME/.dotnet"
