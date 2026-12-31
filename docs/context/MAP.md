@@ -13,6 +13,7 @@
 | `.gitignore` | 隔离 `game_refs/`、构建产物、二进制与日志 | 是 | 已建立 |
 | `docs/context/` | 当前状态、映射、操作手册、决策、风险与历史索引 | 是 | 已建立 |
 | `docs/research/` | 竞品拆解、原版并行机制证据与创新性评估 | 是 | 已建立 |
+| `docs/plans/` | 分阶段技术实现方案草案（如 v0.1 方案） | 是 | 已建立 |
 | `game_refs/` | 从本地 Steam 复制的只读参考程序集（版权文件，严禁上传） | **否（已忽略）** | 已同步 |
 | `src/` | C# 模组源码目录 | 是（计划） | **待建立** |
 
@@ -49,7 +50,7 @@
 | `dotnet` SDK | **已安装**（`8.0.428`，位于 `$HOME/.dotnet`） |
 | `ilspycmd` | **已安装**（`9.0.0.7889`，位于 `$HOME/.dotnet/tools`，运行需 `DOTNET_ROOT="$HOME/.dotnet"`） |
 | `mono` / `monodis` / `gh` | **未安装** |
-| Git 提交身份 | 仓库本地 `.git/config` 已配置（未改全局 `~/.gitconfig`）；远端 `origin` **未配置** |
+| Git 提交身份与远端 | 仓库本地 `.git/config` 已配置提交身份与 `origin` 远端（SSH，项目 `smooth-worldbox`）；推送认证状态见 [NOW.md](NOW.md) |
 
 ## 5. 原版并行相关符号索引
 
