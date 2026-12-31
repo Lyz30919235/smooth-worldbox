@@ -192,9 +192,10 @@ namespace SmoothWorldBox.Pilots
                                     }
                                     if (building.isCiv()
                                         && building.asset.docks
-                                        && building.component_docks != null
-                                        && building.component_docks.hasOceanTiles())
+                                        && building.component_docks != null)
                                     {
+                                        // Defer hasOceanTiles() to the main thread: vanilla recalculateOceanTiles()
+                                        // mutates tiles_ocean and calls startDestroyBuilding() when ocean count == 0.
                                         docks.Add(building);
                                     }
                                     objects.addBuilding(building);
@@ -218,7 +219,10 @@ namespace SmoothWorldBox.Pilots
                         for (int d = 0; d < docks.Count; d++)
                         {
                             Building dock = docks[d];
-                            dock.component_docks.tiles_ocean[0].region.island.addDock(dock);
+                            if (dock.component_docks.hasOceanTiles())
+                            {
+                                dock.component_docks.tiles_ocean[0].region.island.addDock(dock);
+                            }
                         }
                         docks.Clear();
                     }

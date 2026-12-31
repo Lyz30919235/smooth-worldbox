@@ -230,6 +230,15 @@
     body.lang-en .zh { display: none !important; }
     body.lang-zh .en { display: none !important; }
     .hidden-by-filter { display: none !important; }
+    .empty-filter-msg {
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 22px;
+      text-align: center;
+      color: var(--muted);
+    }
   </style>
 </head>
 <body class="lang-zh">
@@ -584,6 +593,11 @@
       </div>
     </section>
 
+    <div id="emptyFilterMsg" class="empty-filter-msg hidden-by-filter">
+      <span class="zh">未找到匹配的配置项，请尝试清空或更换搜索关键词（例如 <code>sim_zones</code>、<code>parallel</code>、<code>cache</code>）。</span>
+      <span class="en">No matching config options found. Try clearing or changing your search keyword (e.g. <code>sim_zones</code>, <code>parallel</code>, <code>cache</code>).</span>
+    </div>
+
     <section id="compat">
       <h2><span class="zh">冲突自动降级与 F10 状态徽章</span><span class="en">Automatic Conflict Degradation &amp; Status Badges</span></h2>
       <table>
@@ -656,6 +670,7 @@
       var langBtn = document.getElementById('langToggle');
       var filterInput = document.getElementById('filterInput');
       var cards = document.querySelectorAll('.option-card');
+      var emptyMsg = document.getElementById('emptyFilterMsg');
 
       langBtn.addEventListener('click', function () {
         if (body.classList.contains('lang-zh')) {
@@ -671,17 +686,27 @@
 
       filterInput.addEventListener('input', function () {
         var q = filterInput.value.trim().toLowerCase();
+        var visibleCount = 0;
         for (var i = 0; i < cards.length; i++) {
           var c = cards[i];
           if (!q) {
             c.classList.remove('hidden-by-filter');
+            visibleCount++;
             continue;
           }
           var hay = (c.getAttribute('data-search') || '') + ' ' + c.textContent;
           if (hay.toLowerCase().indexOf(q) !== -1) {
             c.classList.remove('hidden-by-filter');
+            visibleCount++;
           } else {
             c.classList.add('hidden-by-filter');
+          }
+        }
+        if (emptyMsg) {
+          if (q && visibleCount === 0) {
+            emptyMsg.classList.remove('hidden-by-filter');
+          } else {
+            emptyMsg.classList.add('hidden-by-filter');
           }
         }
       });

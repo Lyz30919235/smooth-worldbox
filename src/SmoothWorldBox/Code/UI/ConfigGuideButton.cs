@@ -100,6 +100,10 @@ namespace SmoothWorldBox.UI
                     RefreshLabel();
                     _buttonRow.transform.SetSiblingIndex(0);
                     _buttonRow.SetActive(true);
+                    if (_buttonRow.transform.parent is RectTransform contentRect)
+                    {
+                        LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
+                    }
                 }
             }
             catch (Exception ex)
@@ -179,6 +183,7 @@ namespace SmoothWorldBox.UI
             });
 
             TipButton tip = btnObj.GetComponent<TipButton>();
+            tip.showOnClick = false;
             tip.textOnClick = "swb_open_user_guide";
             tip.text_description_2 = "swb_open_user_guide Description";
 
@@ -219,6 +224,10 @@ namespace SmoothWorldBox.UI
                     : "Open User Guide (Browser)";
             }
 
+            if (LocalizedTextManager.current_font != null)
+            {
+                _buttonText.font = LocalizedTextManager.current_font;
+            }
             _buttonText.text = localized;
         }
     }

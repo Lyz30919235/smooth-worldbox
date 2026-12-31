@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using UnityEngine;
 
@@ -46,7 +47,14 @@ namespace SmoothWorldBox.UI
                 }
 
                 string uri = new Uri(fullPath).AbsoluteUri;
-                Application.OpenURL(uri);
+                try
+                {
+                    Application.OpenURL(uri);
+                }
+                catch
+                {
+                    Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true });
+                }
 
                 statusZh = "已在浏览器中打开使用说明页面。";
                 statusEn = "Opened user guide in your browser.";

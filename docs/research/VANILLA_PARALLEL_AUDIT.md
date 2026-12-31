@@ -222,6 +222,7 @@
 ### 8.2 并发陷阱与严格模拟等价不变量
 
 - **`Kingdom.isEnemy()` 静态字典竞态避坑**：反编译 `Kingdom.isEnemy` 证实其写入非线程安全的 `cache_enemy_check.dict`；因此 `sim_zones_units` 工作线程绝不调用 `isEnemy()`，仅基于纯只读字段预筛出极少数占领/敌对候选，统一交回主线程按原版顺序调用 `updateConquest` 与 `isEnemy`。
+- **`Docks.hasOceanTiles()` 非只读副作用避坑**：反编译 `Docks.hasOceanTiles` 证实其内部调用 `recalculateOceanTiles()` 修改 `tiles_ocean`，且当海洋格归零时会直接调用 `building.startDestroyBuilding()`（进而触发 `MusicBox.playSound`、修改 `WorldTile.building` 与非线程安全的 `_dirty_building_chunks`）；因此 `sim_zones_buildings` 并行分支严禁在工作线程调用 `hasOceanTiles()`，仅做纯只读码头候选收集，统一回到主线程执行 `hasOceanTiles()` 与 `island.addDock()`。
 - **`Building.chunk` 与 `TileZone.buildings_all` 严格对齐**：反编译 `Building.setBuilding`、`BuildingManager` 与 `MapChunkManager` 证实每栋建筑都在 `current_tile.zone.buildings_all` 中注册、`building.chunk == current_tile.chunk`，且每个 `MapChunk` 持有完整 `chunk.zones`；扫描全部 `chunks`（1,024 个 bool）即可覆盖通过 `setBuildingsDirty(chunk)` 或 `clearObjects(true)` 标脏的全部区块，不漏 `fullClear()` 路径。
 - **零锁分片与顺序等价**：`sim_zones_units` 按 `(uint)chunk.id & (W - 1)` 模分区将所有格子与区块划归互不重叠的工作线程，阶段二按 `w = 0..W-1` 顺序写入，保证每个 `tile._units` 与 `chunk.objects` 的元素集合及顺序与原版完全一致；`sim_zones_islands` 并行预解析指针后在主线程按 `0..count-1` 顺序追加 `island.actors`。
 
@@ -252,3 +253,9 @@
    - 第三方探针打 `SimObjectsZones.addUnit`（Postfix）→ 仅 `sim_zones_units` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`；
    - 第三方探针打 `WorldTile.clearUnits`（Postfix）→ 仅 `sim_zones_clear` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`；
    - 第三方探针打 `IslandsCalculator.recalcActors`（Prefix）→ 仅 `sim_zones_islands` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`。
+
+5. **v0.3 复审深度加固与逐元素等价性真机实证（`2026-12-31`）**：
+   - **逐元素严格等价验证**：在冻结的 6 号存档（`7,979` 单位 / `24,149` 建筑 / `1,024` 区块）上，对比原版与 SmoothWorldBox v0.3 在 `fullClear()+recalc()`（4 条并行路径全触发）与 5 脏区块局部重建（`sim_zones_buildings` 串行快路径）下的全部输出：`diffChunkBld=0`、`diffChunkUnits=0`、`diffChunkKingdomsSet=0`、`diffTileUnits=0`、`diffIslActors=0`、`diffIslDocks=0`、`diffConquest=0`、`diffDangers=0`。
+   - **码头主线程安全回归**：全图 1,024 区块标脏触发 `SimZonesBuildingsPilot` 并行分支，实测 13 次 `Docks.hasOceanTiles()` 调用 **`offMainThread=0`**。
+   - **多树木低人口防误触回归**：在 `buildings=24,149`、模拟 `units < MinParallelClearTiles` 下验证 `clearChunkObjects(false)` 正确回退串行（`par=0, fb=1`），`clearChunkObjects(true)` 允许并行（`par=1`）。
+   - **复审后 6 号存档纯净版 A/B/A 回归**：`SimZones -75.1%`（`units -78.1% / bld -95.8% / tiles -74.8% / chunks -71.1% / isl -55.6%`）、`MetaChain -44.3%`、整帧均值 **`-17.0%`（`-6.18 ms`）**、P95 降 **`10.85 ms`**，全部 12 处补丁 `trips=0`。

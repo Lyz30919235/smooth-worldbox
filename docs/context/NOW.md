@@ -18,9 +18,10 @@
   - **全默认模块叠加（3 轮）**：`sim_zones` 均摊耗时 **`-72.8% / -71.7% / -73.0%`**（均值 **`-72.5%` / `-1.645 ms/帧`**），`MetaChain` **`-43.3% / -48.3% / -49.3%`**（均值 **`-47.0%` / `-2.771 ms/帧`**），整帧均值 **`-20.4% / -7.2% / -9.6%`**（三轮均值 **`-12.4%` / `-4.22 ms`**），P95 尖刺下降 **`6.2–12.7 ms`（均值 `-9.1 ms`）**，全模组 12 处补丁 `trips=0`。
 - **小人口（`<500`）防负优化回归（14 号存档，`x5`，2 轮，`9–46` 单位 / `1,859–2,287` 建筑）**：
   - 帧时间稳定 `16.67 ms (60.0 FPS)`（`0.0% / -0.1%`），全部并行阈值保护自动回退原版串行（`par=0`），`adaptive_parallel`（`actors -48.1% / -19.0%`）与 `sim_zones_buildings`（`-74.7% / -74.1%`）仍持续产生正收益。
-- **实机合成冲突探针与配置面板按钮 UI 验证**：
+- **实机合成冲突探针、逐元素等价性与配置面板按钮 UI 验证**：
   - 4/4 独立验证：`sim_zones_buildings` / `sim_zones_units` / `sim_zones_clear` / `sim_zones_islands` 任一路径遇外部补丁时，**仅该单条子路径**精准降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 个启用的模块保持 `Active`。
-  - 实机 Unity UI 验证 `ModConfigureWindow` 打开 SmoothWorldBox 配置页时顶部正确渲染「打开使用说明（浏览器）」按钮（`SiblingIndex=0, ActiveOnOpen=True`），`GuideLauncher.TryGetGuidePath` 成功定位随 Mod 打包的 `guide.html` 并生成有效 `file://` URI；`Player.log` 零 SmoothWorldBox 异常。
+  - **逐元素等价与并发加固实证**：在冻结的 6 号存档（`7,979` 单位 / `24,149` 建筑 / `1,024` 区块）上完成原版 vs SmoothWorldBox v0.3 全量输出逐元素比对（并行全清路径与脏区块串行快路径均实现 `diff=0`）；修复 `SimZonesBuildingsPilot` 并行分支误在工作线程调用 `Docks.hasOceanTiles()` 的隐患并实机验证 13 次调用 `offMainThread=0`；修复 `SimZonesClearPilot` 在多树木低人口地图下误触发 `clearChunkObjects(false)` 并行的阈值判断；复审后 6 号存档纯净回归压测达成 `SimZones -75.1%`、整帧 `-17.0%`、`trips=0`。
+  - **配置面板跨 Mod 切换实机验证**：完整验证 `打开 SmoothWorldBox 配置（active=True, sibling=0, tipShowOnClick=False, fontSynced=True）→ 关闭（active=False）→ 打开第三方配置（active=False）→ 关闭 → 再次打开 SmoothWorldBox 配置（active=True）`，`GuideLauncher.TryGetGuidePath` 成功定位随 Mod 打包的 `guide.html` 并具备 `Process.Start` 异常回退保护，`Player.log` 零 SmoothWorldBox 异常。
 
 ## 阻塞与缺口
 

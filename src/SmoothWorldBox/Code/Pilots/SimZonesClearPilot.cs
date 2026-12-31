@@ -154,9 +154,11 @@ namespace SmoothWorldBox.Pilots
                 int buildings = World.world?.buildings != null ? World.world.buildings.Count : 0;
                 int workers = ResolveWorkerCount(count, 64);
 
-                if (count < MinParallelChunks
-                    || (units < ModSettings.MinParallelClearTiles && buildings < 4096)
-                    || workers <= 1)
+                bool belowThreshold = pForceClearBuildings
+                    ? (units < ModSettings.MinParallelClearTiles && buildings < 4096)
+                    : (units < ModSettings.MinParallelClearTiles);
+
+                if (count < MinParallelChunks || belowThreshold || workers <= 1)
                 {
                     Interlocked.Increment(ref ChunkSerialFallbacks);
                     return true;
