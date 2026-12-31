@@ -1,0 +1,88 @@
+# SmoothWorldBox 使用说明与全开关参数注释（v0.3）
+
+> 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
+> 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
+
+---
+
+## 1. 快速上手
+
+1. **安装方式**：将打包后的 `SmoothWorldBox/` 文件夹放入 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/` 并启动游戏。
+2. **打开配置面板**：在游戏主界面或模组列表中点击 **NeoModLoader → Mods → SmoothWorldBox → 配置（Config）**。
+   - 面板顶部配有 **「打开使用说明（浏览器）」** 按钮，点击即可在系统默认浏览器中打开随 Mod 一同分发的离线网页版说明（`guide.html`，无需联网）。
+3. **打开 F10 白箱诊断面板**：在游戏内任意时刻按 **`F10`** 可呼出/关闭实时诊断窗口，包含四个分页：
+   - **总览（Overview）**：FPS、P95/P99 帧时间、核心数、各并行模块实时执行次数与最近耗时；
+   - **热点 Top-N（Hotspots）**：直接展示原版 `actors` / `game_total` / `sim_zones` / `buildings` / `chunks` 实时热点排名；
+   - **试点与冲突（Pilots & Conflicts）**：查看每个子路径的实时状态（`Active` / `DisabledByUser` / `DegradedByConflict` / `TrippedByException`）及 1:1 热开关；
+   - **A/B/A 压测（Benchmark）**：一键在本机当前存档上执行 A1（原版）→ B（开启试点）→ A2（恢复原版）只读对照压测（期间自动延后自动存档）。
+
+---
+
+## 2. 全部配置开关与参数注释（1:1 对照 `default_config.json`）
+
+> 所有布尔开关与数值滑块均可直接在 NML 配置面板或 F10 面板中热调节，**无需重启游戏**；其中冲突检测发生在启动期的 `PostInit` 阶段，如检测到其他 Mod 补丁冲突，受影响的单条子路径会自动零补丁降级。
+
+### 2.1 分组一：`Diagnostics`（诊断面板）
+
+| 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `swb_use_chinese_ui` | **F10 面板使用中文界面**<br>`Use Chinese UI (F10 Panel)` | 开关 | `true` | `true / false` | 控制按 `F10` 打开的白箱诊断窗口界面语言（也可在 F10 窗口右上角点击 `EN / 中文` 按钮即时切换）。不影响游戏本体语言。 |
+
+---
+
+### 2.2 分组二：`Pilots`（核心调度、寻路缓存与元对象脏检查并行）
+
+| 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `swb_enable_adaptive_parallel` | **自适应并行调度**<br>`Adaptive Parallel Scheduler` | 开关 | `true` | `true / false` | 优化原版 `JobManagerBase.updateBaseJobsParallel`：当活跃批次数低于阈值时自动改走主线程串行，规避小地图/低人口下的线程池唤醒反噬（实测小人口存档 `actors` 步耗 `-19% ~ -48%`）；同时将 `MaxDegreeOfParallelism` 同步到原版并行调度器。**推荐常开**。 |
+| `swb_min_parallel_batches` | **最小并行批次数**<br>`Min Parallel Batches` | 整数滑块 | `4` | `1 ~ 32` | 活跃批次数（原版每批最多 256 个单位/建筑）达到此值后才调用 `Parallel.ForEach`，低于此值走主线程串行。默认 `4`（约 1,000 实体起并行）；CPU 核数少或偏好低抖动可微调至 `4 ~ 6`。 |
+| `swb_max_parallel_threads` | **最大并行线程数（0=自动）**<br>`Max Parallel Threads (0=Auto)` | 整数滑块 | `0` | `0 ~ 32` | 限制 `World.world.parallel_options.MaxDegreeOfParallelism`（同时作用于原版与 SmoothWorldBox 全部并行模块）。`0` 表示跟随原版/Mono 默认（`-1`，由系统线程池自动分配）；若玩游戏同时录屏/直播想留余量，可设为 CPU 物理核数或逻辑核数的 75%。 |
+| `swb_enable_chunk_batches` | **原版 ChunkBatches 分批开关**<br>`Vanilla ChunkBatches Option` | 开关 | `false` | `true / false` | 安全开关原版内置但默认关闭的 `DebugOption.ChunkBatches`（大地图实测提升有限且可能随 CPU/地图变化）。**默认关闭**，仅建议在 F10 A/B/A 压测中用于对照实验。 |
+| `swb_chunk_batch_size` | **区块批处理大小**<br>`Chunk Batch Size` | 整数滑块 | `128` | `4 ~ 1024` | 仅当 `swb_enable_chunk_batches` 开启时生效，用于设置 `ParallelHelper.DEBUG_BATCH_SIZE`。默认 `128`。 |
+| `swb_enable_region_path_cache` | **区域寻路零分配缓存**<br>`RegionPath Zero-Alloc Cache` | 开关 | `true` | `true / false` | 替代原版 `RegionPathFinder` 的字符串拼接缓存键与满 `1000` 条整表清空抖动，改为 64 位整数复合键 + 有界 FIFO 淘汰，降低 GC 分配与寻路尖刺。**推荐常开**。 |
+| `swb_region_path_cache_cap` | **区域寻路缓存上限**<br>`RegionPath Cache Capacity` | 整数滑块 | `4096` | `512 ~ 16384` | 每个 `RegionPathFinder` 实例可缓存的最大区域路径条数，超出后按 FIFO 逐条淘汰。超大地图（多岛屿/多文明）可保持 `4096` 或调高至 `8192`；内存吃紧可调低至 `2048`。 |
+| `swb_enable_meta_dirty_buildings` | **元对象脏建筑并行重建**<br>`Parallel Meta Dirty Buildings` | 开关 | `true` | `true / false` | 并行加速 `CityManager.updateDirtyBuildings` 与 `WildKingdomsManager.updateDirtyBuildings`（v0.2 核心模块，实测 `check_dirty_meta_objects` 压降 **`-65% ~ -71%`**），采用只读分片并行 + 主线程确定顺序提交。若检测到其他 Mod 修改了城市/建筑归属伴随方法会自动降级。**推荐常开**。 |
+| `swb_min_parallel_cities` | **并行城市最小阈值**<br>`Min Parallel Cities` | 整数滑块 | `4` | `2 ~ 32` | 当世界城市数量达到该阈值时才对 `CityManager.updateDirtyBuildings` 启用多线程并行，低于阈值自动走主线程原版路径。默认 `4`。 |
+| `swb_enable_meta_units_and_houses` | **元对象单位与住房并行检查**<br>`Parallel Meta Units & Houses` | 开关 | `true` | `true / false` | 并行加速 `MapBox.checkEventHouses`（住房引用扫描，实测 **`-40% ~ -42%`**）与 `ActorManager.prepareForMetaChecks`（元对象单位分桶，实测 **`-54% ~ -55%`**），主线程按原版顺序提交结果。**推荐常开**。 |
+| `swb_min_parallel_meta_actors` | **元对象并行最小人口阈值**<br>`Min Parallel Meta Actors` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才对住房引用和元对象单位分桶启用并行扫描；小人口存档自动回退原版串行，杜绝负优化。默认 `1024`。 |
+
+---
+
+### 2.3 分组三：`SimZones`（v0.3 空间索引无损加速——四条 1:1 独立子路径）
+
+> 原版 `SimObjectsZones.recalc()` 每 `0.1s` 模拟时间运行一次，在大人口存档中单次可达 `~12–14 ms`（是导致 P95/P99 卡顿毛刺的主因之一）。v0.3 **不修改 0.1s 触发频率，100% 保持严格模拟等价**，将其拆分为 4 条完全独立、可单独开关且单独做冲突降级的子路径，6 号大人口存档三轮实测 `sim_zones` 均摊耗时压降 **`-71.7% ~ -73.0%`**，P95 帧时间降低 **`6.2 ~ 12.7 ms`**。
+
+| 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `swb_enable_sim_zones_buildings` | **空间索引脏区块建筑重建**<br>`SimZones Dirty-Chunk Buildings` | 开关 | `true` | `true / false` | 替换 `SimObjectsZones.checkBuildings` 的全图建筑遍历（原版每次任意区块变脏都会重扫全图 2 万+建筑），改为仅遍历 `buildings_dirty` 的脏区块内 `zone.buildings_all`（6 号存档平均减少 **~97.6%** 冗余扫描，`checkBuildings` 压降 **`-85% ~ -96%`**；小图同样有 **`-74%`** 收益）。遇第三方 Mod 补丁仅精准降级本子路径。**强烈推荐常开**。 |
+| `swb_min_parallel_dirty_chunks` | **脏区块并行最小阈值**<br>`Min Parallel Dirty Chunks` | 整数滑块 | `32` | `4 ~ 256` | 单次重建中实际脏区块数量达到该阈值（如全图重建/大灾变）时启用多线程并行；低于此值走零线程开销的主线程脏区块快路径。默认 `32`。 |
+| `swb_enable_sim_zones_units` | **空间索引单位分区并行重建**<br>`SimZones Partitioned Parallel Units` | 开关 | `true` | `true / false` | 并行加速 `SimObjectsZones.checkUnits`（`sim_zones` 最大头）：按 `chunk.id` 模分区把全图单位无锁并行写入各自的 `WorldTile._units` 与 `ChunkObjectContainer`，保持与原版完全一致的元素顺序，并在主线程提交占领（`updateConquest`）与危险区（`isEnemy`）更新。6 号存档实测 `checkUnits` 压降 **`-71% ~ -76%`**。**推荐常开**。 |
+| `swb_min_parallel_sim_units` | **空间索引并行最小人口阈值**<br>`Min Parallel SimZones Units` | 整数滑块 | `1024` | `256 ~ 8192` | 世界人口达到此阈值后，才对 `sim_zones_units` 与 `sim_zones_islands` 启用并行；小人口存档（如 `<500`）自动回退原版串行，防止线程池开销反噬。默认 `1024`。 |
+| `swb_enable_sim_zones_clear` | **空间索引格子/区块并行清理**<br>`SimZones Parallel Tile & Chunk Clear` | 开关 | `true` | `true / false` | 并行清理 `SimObjectsZones.clearTileUnits` 与 `SimObjectsZones.clearChunkObjects` 中的独立格子/区块容器，隐藏大规模随机内存访问延迟。6 号存档实测 `clear_tiles` 压降 **`-71% ~ -76%`**、`clear_chunks` 稳态压降 **`-55% ~ -74%`**。**推荐常开**。 |
+| `swb_min_parallel_clear_tiles` | **并行清理最小格子阈值**<br>`Min Parallel Clear Tiles` | 整数滑块 | `1024` | `256 ~ 8192` | 待清理格子数达到该值后才对 `clear_tiles` / `clear_chunks` 启用并行。默认 `1024`。 |
+| `swb_enable_sim_zones_islands` | **空间索引岛屿单位并行重算**<br>`SimZones Parallel Island Actors` | 开关 | `true` | `true / false` | 并行预解析 `IslandsCalculator.recalcActors` 中的 `actor → current_tile → region → island` 三级指针跳转，随后在主线程严格按原版顺序写入 `TileIsland.actors`。6 号存档实测压降 **`-42% ~ -54%`**。共享 `swb_min_parallel_sim_units` 人口阈值保护。**推荐常开**。 |
+
+---
+
+## 3. 冲突自动降级与 F10 状态徽章说明
+
+SmoothWorldBox 在启动期 `PostInit` 阶段由 `HarmonyGuard` 对每个子路径的目标方法与全部伴随方法执行原子扫描，并在运行期由 `FeatureCircuitBreaker` 逐模块监控异常：
+
+- **`Active`**：该子路径正常启用，无外部冲突且零运行期异常。
+- **`DisabledByUser`**：你在配置面板或 F10 面板中手动关闭了该开关。
+- **`DegradedByConflict (patches=0)`**：启动期检测到其他 Mod 对该子路径的目标方法或伴随方法打了 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速。
+- **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑，避免游戏崩溃或存档损坏。
+
+> **注**：关于 `cities`（`CityManager.update`），经 v0.3 实机白箱探针实测，6 号存档下 `updateTotalFood`（`0.091 ms/帧`）与 `updateCitizens`（`0.021 ms/帧`）占比极小，`updateCityStatus` 每帧仅触发平均 `1.61` 个脏城市且涉及非线程安全随机遍历，其余近半耗时属于高冲突玩法 AI，因此 v0.3 诚实评估后不强行并行化 `cities`，优先保障兼容性与稳定收益。
+
+---
+
+## 4. 常见场景推荐预设
+
+| 使用场景 | 推荐配置 |
+| :--- | :--- |
+| **默认均衡（推荐大多数玩家）** | 保持全部默认即可（除 `swb_enable_chunk_batches = false` 外其余加速模块全开，阈值保持默认）。 |
+| **大型玩法整合包（几十个 Mod）** | 保持默认即可依靠 `HarmonyGuard` 自动精准隔离冲突子路径；若个别玩法 Mod 通过非 Harmony 方式魔改了空间索引，可在 `SimZones` 分组中按 1:1 开关单独关闭对应子路径。 |
+| **小地图 / 前期低人口（< 500 人口）** | 保持默认即可：所有并行子路径均内置最小人口/批次阈值保护，小人口下自动回退串行，同时仍享受 `adaptive_parallel` 与 `sim_zones_buildings` 的正向加速。 |
+| **边玩边直播 / 录屏 / 多开降占用** | 将 `swb_max_parallel_threads` 从 `0` 调为 CPU 逻辑核数的 `50% ~ 75%`（例如 12 核设为 `6 ~ 8`），为编码器预留线程余量。 |
+| **纯诊断排障模式** | 关闭所有优化开关，仅按 `F10` 查看热点 Top-N 与复制诊断报告，定位是哪类系统或第三方 Mod 导致卡顿。 |

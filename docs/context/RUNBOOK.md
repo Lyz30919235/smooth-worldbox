@@ -50,8 +50,8 @@ git push origin main   # 仅在已配置 origin 远端后执行
 ## 流程 3：定向反编译原版并行管线与编译模组
 
 - **工具安装与定向反编译状态**：**已执行并验证（`2026-12-31`）** — 用户态安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（适配 .NET 8），已将原版并行管线与元对象脏检查链（`MapBox`、`CityManager`、`WildKingdomsManager`、`KingdomManager`、`ActorManager`、`BuildingManager`、`City`、`Kingdom`、`Building`、`TileZone`、`Actor`、`EnemiesFinder` 等）定向反编译至 `<SCRATCH_DIR>`（仓库外临时目录），审计结论见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
-- **模组离线编译与打包状态**：**已执行并验证（`2026-12-31`，v0.2）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包结构核验通过。
-- **实机部署与游戏内加载状态**：**已执行 v0.2 实机加载、多轮压测与合成冲突探针验证（`2026-12-31`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，全部 5 个模块（正常模式共 7 处补丁）均正常挂载，`Player.log` 零 SmoothWorldBox 异常、零熔断；合成冲突探针实测验证冲突降级为 `DegradedByConflict (patches=0)`。
+- **模组离线编译与打包状态**：**已执行并验证（`2026-12-31`，v0.3）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包结构（含离线说明页 `guide.html`）核验通过。
+- **实机部署与游戏内加载状态**：**已执行 v0.3 实机加载、大小人口多轮压测、4/4 单子路径合成冲突探针与配置面板按钮 UI 验证（`2026-12-31`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，全部 8 个默认启用模块（共 12 处补丁）均正常挂载，`Player.log` 零 SmoothWorldBox 异常、零熔断；4 组合成冲突探针实测验证单子路径精准降级为 `DegradedByConflict (patches=0)`。
 
 ```bash
 export DOTNET_ROOT="$HOME/.dotnet"
@@ -69,11 +69,11 @@ bash scripts/package_mod.sh "<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox"
 
 ## 流程 4：只读自动 A/B/A 基准测试（`autorun_benchmark.json`）
 
-- **状态**：**已执行并验证（`2026-12-31`，v0.2 3 组共 7 轮）** — 在 6 号存档（`Plemonora`，`7,100–7,979` 人口，`x5` 倍速）全自动完成单模块隔离与全模块叠加多轮 A1→B→A2 压测、报告落盘与安全退出，全程禁用自动存档（SaveGuard），未修改原存档。
-- **触发方式**：在 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/` 投放一次性 `autorun_benchmark.json` 后启动游戏（模组启动时自动将其重命名为 `autorun_benchmark.last.json` 解除武装，不影响后续正常游玩；支持 `rounds` 及全部 5 个模块的独立布尔覆盖开关）：
+- **状态**：**已执行并验证（`2026-12-31`，v0.3 共 6 组 13 轮主压测 + 4 组冲突探针）** — 在 6 号大人口存档（`Plemonora`，`7,194–7,692` 人口，`x5`）完成 4 条 `sim_zones` 子路径隔离（各 2 轮）与全默认叠加（3 轮），并在 14 号小人口存档（`<500` 人口，`x5`）完成 2 轮防负优化回归，全程禁用自动存档（SaveGuard），未修改原存档。
+- **触发方式**：在 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/` 投放一次性 `autorun_benchmark.json` 后启动游戏（模组启动时自动将其重命名为 `autorun_benchmark.last.json` 解除武装，不影响后续正常游玩；支持 `rounds` 及全部 9 个模块的独立布尔覆盖开关）：
 
 ```json
-{"label":"v02_combined","slot":6,"speed":5,"rounds":3,"warmupSeconds":1.5,"measureSeconds":8.0,"enableAdaptiveParallel":true,"enableChunkBatches":false,"enableRegionPathCache":true,"enableMetaDirtyBuildings":true,"enableMetaUnitsAndHouses":true,"quitAfter":true,"outputFileName":"last_benchmark_report.txt"}
+{"label":"v03_combined_slot6","slot":6,"speed":5,"rounds":3,"warmupSeconds":1.5,"measureSeconds":8.0,"enableAdaptiveParallel":true,"enableChunkBatches":false,"enableRegionPathCache":true,"enableMetaDirtyBuildings":true,"enableMetaUnitsAndHouses":true,"enableSimZonesBuildings":true,"enableSimZonesUnits":true,"enableSimZonesClear":true,"enableSimZonesIslands":true,"quitAfter":true,"outputFileName":"last_benchmark_report.txt"}
 ```
 
-- **验证指标与实测基线**：详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#7-v02-定向反编译审计与多轮对照实测元对象脏检查链) 与 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#4-价值验证方案)。
+- **验证指标与实测基线**：详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#8-v03-定向反编译审计白箱探针与多轮实测sim_zones-无损深挖与-cities-实证评估) 与 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#4-价值验证方案)。

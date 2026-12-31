@@ -86,5 +86,55 @@
       "MaxIntVal": 8192,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelMetaActorsChanged"
     }
+  ],
+  "SimZones": [
+    {
+      "Id": "swb_enable_sim_zones_buildings",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnSimZonesBuildingsChanged"
+    },
+    {
+      "Id": "swb_min_parallel_dirty_chunks",
+      "Type": "INT_SLIDER",
+      "IntVal": 32,
+      "MinIntVal": 4,
+      "MaxIntVal": 256,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelDirtyChunksChanged"
+    },
+    {
+      "Id": "swb_enable_sim_zones_units",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnSimZonesUnitsChanged"
+    },
+    {
+      "Id": "swb_min_parallel_sim_units",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelSimUnitsChanged"
+    },
+    {
+      "Id": "swb_enable_sim_zones_clear",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnSimZonesClearChanged"
+    },
+    {
+      "Id": "swb_min_parallel_clear_tiles",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelClearTilesChanged"
+    },
+    {
+      "Id": "swb_enable_sim_zones_islands",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnSimZonesIslandsChanged"
+    }
   ]
 }

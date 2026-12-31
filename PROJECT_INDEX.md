@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.2**（元对象脏检查链并行化）代码实现、离线 Release 零警告构建与大人口存档多轮 A/B/A 实机验证。
+**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.3**（严格模拟等价的空间索引 `sim_zones` 4 子路径无损加速 + 全开关注释使用说明与配置面板浏览器按钮）离线零警告构建、大小人口多轮实机 A/B/A 压测与 4/4 单子路径冲突探针闭环。
 
 > **说明**：本索引是**条件路由，不是必读清单**。请仅按当前任务需要读取对应文件及具体章节。
 
@@ -12,6 +12,7 @@
 | :--- | :--- | :--- |
 | 接手项目、确认读写规范、交付检查或 Git 规则 | [AGENTS.md](AGENTS.md) | 长期规则权威来源 |
 | 了解项目用途、当前阶段与入门入口 | [README.md](README.md) | 概览与使用入口 |
+| 查阅模组安装、全部开关/参数注释、冲突降级状态与推荐预设 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | 玩家配置与微调时读（游戏内配置面板亦可一键打开离线 `guide.html`） |
 | 查看当前目标、进展、阻塞与下一步 | [docs/context/NOW.md](docs/context/NOW.md) | 接续任务时读 |
 | 定位目录结构、游戏/NML 版本、参考文件与部署映射 | [docs/context/MAP.md](docs/context/MAP.md) | 定位修改或运行对象时读 |
 | 执行参考文件同步、Git 提交检查或（后续）编译测试 | [docs/context/RUNBOOK.md](docs/context/RUNBOOK.md) | 执行对应操作前读；注意区分已执行与未执行命令 |

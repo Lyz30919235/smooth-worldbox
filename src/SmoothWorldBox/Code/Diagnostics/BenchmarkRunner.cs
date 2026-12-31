@@ -31,6 +31,12 @@ namespace SmoothWorldBox.Diagnostics
         public double AvgMetaHousesMs;
         public double AvgMetaPrepMs;
         public double AvgMetaChainMs => AvgMetaDirtyObjectsMs + AvgMetaDirtyUnitsMs + AvgMetaHousesMs + AvgMetaPrepMs;
+        public double AvgSimZonesMs;
+        public double AvgSimCheckUnitsMs;
+        public double AvgSimCheckBuildingsMs;
+        public double AvgSimClearTilesMs;
+        public double AvgSimClearChunksMs;
+        public double AvgSimIslandsMs;
         public double AvgActorsCount;
         public double AvgBuildingsCount;
         public double UsPerActorPerTick;
@@ -51,6 +57,12 @@ namespace SmoothWorldBox.Diagnostics
         private static double _sumMetaDirtyUnitsMs;
         private static double _sumMetaHousesMs;
         private static double _sumMetaPrepMs;
+        private static double _sumSimZonesMs;
+        private static double _sumSimCheckUnitsMs;
+        private static double _sumSimCheckBuildingsMs;
+        private static double _sumSimClearTilesMs;
+        private static double _sumSimClearChunksMs;
+        private static double _sumSimIslandsMs;
         private static double _sumActorsCount;
         private static double _sumBuildingsCount;
         private static int _metricSamples;
@@ -164,6 +176,12 @@ namespace SmoothWorldBox.Diagnostics
                 _sumMetaDirtyUnitsMs += PerfCollector.GetBenchLatestMs("check_dirty_meta_units", "game_total");
                 _sumMetaHousesMs += PerfCollector.GetBenchLatestMs("check_references_houses", "game_total");
                 _sumMetaPrepMs += PerfCollector.GetBenchLatestMs("prepare_for_meta_checks", "game_total");
+                _sumSimZonesMs += PerfCollector.GetBenchLatestMs("sim_zones", "game_total");
+                _sumSimCheckUnitsMs += PerfCollector.GetBenchLatestMs("checkUnits", "sim_zones");
+                _sumSimCheckBuildingsMs += PerfCollector.GetBenchLatestMs("checkBuildings", "sim_zones");
+                _sumSimClearTilesMs += PerfCollector.GetBenchLatestMs("clear_tiles", "sim_zones");
+                _sumSimClearChunksMs += PerfCollector.GetBenchLatestMs("clear_chunks", "sim_zones");
+                _sumSimIslandsMs += PerfCollector.GetBenchLatestMs("islands.recalcActors", "sim_zones");
                 _sumActorsCount += PerfCollector.GetActorCount();
                 _sumBuildingsCount += PerfCollector.GetBuildingCount();
                 _metricSamples++;
@@ -265,6 +283,12 @@ namespace SmoothWorldBox.Diagnostics
                 res.AvgMetaDirtyUnitsMs = _sumMetaDirtyUnitsMs / _metricSamples;
                 res.AvgMetaHousesMs = _sumMetaHousesMs / _metricSamples;
                 res.AvgMetaPrepMs = _sumMetaPrepMs / _metricSamples;
+                res.AvgSimZonesMs = _sumSimZonesMs / _metricSamples;
+                res.AvgSimCheckUnitsMs = _sumSimCheckUnitsMs / _metricSamples;
+                res.AvgSimCheckBuildingsMs = _sumSimCheckBuildingsMs / _metricSamples;
+                res.AvgSimClearTilesMs = _sumSimClearTilesMs / _metricSamples;
+                res.AvgSimClearChunksMs = _sumSimClearChunksMs / _metricSamples;
+                res.AvgSimIslandsMs = _sumSimIslandsMs / _metricSamples;
                 res.AvgActorsCount = _sumActorsCount / _metricSamples;
                 res.AvgBuildingsCount = _sumBuildingsCount / _metricSamples;
                 res.UsPerActorPerTick = res.AvgActorsCount > 0.5
@@ -290,6 +314,12 @@ namespace SmoothWorldBox.Diagnostics
             double baseMetaUnits = (ResultA1.AvgMetaDirtyUnitsMs + ResultA2.AvgMetaDirtyUnitsMs) * 0.5;
             double baseMetaHouses = (ResultA1.AvgMetaHousesMs + ResultA2.AvgMetaHousesMs) * 0.5;
             double baseMetaPrep = (ResultA1.AvgMetaPrepMs + ResultA2.AvgMetaPrepMs) * 0.5;
+            double baseSimZones = (ResultA1.AvgSimZonesMs + ResultA2.AvgSimZonesMs) * 0.5;
+            double baseSimUnits = (ResultA1.AvgSimCheckUnitsMs + ResultA2.AvgSimCheckUnitsMs) * 0.5;
+            double baseSimBld = (ResultA1.AvgSimCheckBuildingsMs + ResultA2.AvgSimCheckBuildingsMs) * 0.5;
+            double baseSimTiles = (ResultA1.AvgSimClearTilesMs + ResultA2.AvgSimClearTilesMs) * 0.5;
+            double baseSimChunks = (ResultA1.AvgSimClearChunksMs + ResultA2.AvgSimClearChunksMs) * 0.5;
+            double baseSimIslands = (ResultA1.AvgSimIslandsMs + ResultA2.AvgSimIslandsMs) * 0.5;
 
             double frameDelta = baseFrame > 0.0001 ? ((ResultB.AvgFrameMs - baseFrame) / baseFrame) * 100.0 : 0.0;
             double actorsDelta = baseActors > 0.0001 ? ((ResultB.AvgActorsMs - baseActors) / baseActors) * 100.0 : 0.0;
@@ -299,17 +329,24 @@ namespace SmoothWorldBox.Diagnostics
             double metaUnitsDelta = baseMetaUnits > 0.0001 ? ((ResultB.AvgMetaDirtyUnitsMs - baseMetaUnits) / baseMetaUnits) * 100.0 : 0.0;
             double metaHousesDelta = baseMetaHouses > 0.0001 ? ((ResultB.AvgMetaHousesMs - baseMetaHouses) / baseMetaHouses) * 100.0 : 0.0;
             double metaPrepDelta = baseMetaPrep > 0.0001 ? ((ResultB.AvgMetaPrepMs - baseMetaPrep) / baseMetaPrep) * 100.0 : 0.0;
+            double simZonesDelta = baseSimZones > 0.0001 ? ((ResultB.AvgSimZonesMs - baseSimZones) / baseSimZones) * 100.0 : 0.0;
+            double simUnitsDelta = baseSimUnits > 0.0001 ? ((ResultB.AvgSimCheckUnitsMs - baseSimUnits) / baseSimUnits) * 100.0 : 0.0;
+            double simBldDelta = baseSimBld > 0.0001 ? ((ResultB.AvgSimCheckBuildingsMs - baseSimBld) / baseSimBld) * 100.0 : 0.0;
+            double simTilesDelta = baseSimTiles > 0.0001 ? ((ResultB.AvgSimClearTilesMs - baseSimTiles) / baseSimTiles) * 100.0 : 0.0;
+            double simChunksDelta = baseSimChunks > 0.0001 ? ((ResultB.AvgSimClearChunksMs - baseSimChunks) / baseSimChunks) * 100.0 : 0.0;
+            double simIslandsDelta = baseSimIslands > 0.0001 ? ((ResultB.AvgSimIslandsMs - baseSimIslands) / baseSimIslands) * 100.0 : 0.0;
 
             double minPop = Math.Min(ResultA1.AvgActorsCount, Math.Min(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             double maxPop = Math.Max(ResultA1.AvgActorsCount, Math.Max(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             bool popDriftWarn = maxPop > 10.0 && (maxPop - minPop) / maxPop > 0.10;
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, metaChain={ResultA1.AvgMetaChainMs:F3}ms [obj={ResultA1.AvgMetaDirtyObjectsMs:F3}, units={ResultA1.AvgMetaDirtyUnitsMs:F3}, houses={ResultA1.AvgMetaHousesMs:F3}, prep={ResultA1.AvgMetaPrepMs:F3}], pop={ResultA1.AvgActorsCount:F0}, bld={ResultA1.AvgBuildingsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, metaChain={ResultB.AvgMetaChainMs:F3}ms [obj={ResultB.AvgMetaDirtyObjectsMs:F3}, units={ResultB.AvgMetaDirtyUnitsMs:F3}, houses={ResultB.AvgMetaHousesMs:F3}, prep={ResultB.AvgMetaPrepMs:F3}], pop={ResultB.AvgActorsCount:F0}, bld={ResultB.AvgBuildingsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, metaChain={ResultA2.AvgMetaChainMs:F3}ms [obj={ResultA2.AvgMetaDirtyObjectsMs:F3}, units={ResultA2.AvgMetaDirtyUnitsMs:F3}, houses={ResultA2.AvgMetaHousesMs:F3}, prep={ResultA2.AvgMetaPrepMs:F3}], pop={ResultA2.AvgActorsCount:F0}, bld={ResultA2.AvgBuildingsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, metaChain={ResultA1.AvgMetaChainMs:F3}ms [obj={ResultA1.AvgMetaDirtyObjectsMs:F3}, units={ResultA1.AvgMetaDirtyUnitsMs:F3}, houses={ResultA1.AvgMetaHousesMs:F3}, prep={ResultA1.AvgMetaPrepMs:F3}], simZones={ResultA1.AvgSimZonesMs:F3}ms/f [units={ResultA1.AvgSimCheckUnitsMs:F2}, bld={ResultA1.AvgSimCheckBuildingsMs:F2}, tiles={ResultA1.AvgSimClearTilesMs:F2}, chunks={ResultA1.AvgSimClearChunksMs:F2}, isl={ResultA1.AvgSimIslandsMs:F2}], pop={ResultA1.AvgActorsCount:F0}, bld={ResultA1.AvgBuildingsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, metaChain={ResultB.AvgMetaChainMs:F3}ms [obj={ResultB.AvgMetaDirtyObjectsMs:F3}, units={ResultB.AvgMetaDirtyUnitsMs:F3}, houses={ResultB.AvgMetaHousesMs:F3}, prep={ResultB.AvgMetaPrepMs:F3}], simZones={ResultB.AvgSimZonesMs:F3}ms/f [units={ResultB.AvgSimCheckUnitsMs:F2}, bld={ResultB.AvgSimCheckBuildingsMs:F2}, tiles={ResultB.AvgSimClearTilesMs:F2}, chunks={ResultB.AvgSimClearChunksMs:F2}, isl={ResultB.AvgSimIslandsMs:F2}], pop={ResultB.AvgActorsCount:F0}, bld={ResultB.AvgBuildingsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, metaChain={ResultA2.AvgMetaChainMs:F3}ms [obj={ResultA2.AvgMetaDirtyObjectsMs:F3}, units={ResultA2.AvgMetaDirtyUnitsMs:F3}, houses={ResultA2.AvgMetaHousesMs:F3}, prep={ResultA2.AvgMetaPrepMs:F3}], simZones={ResultA2.AvgSimZonesMs:F3}ms/f [units={ResultA2.AvgSimCheckUnitsMs:F2}, bld={ResultA2.AvgSimCheckBuildingsMs:F2}, tiles={ResultA2.AvgSimClearTilesMs:F2}, chunks={ResultA2.AvgSimClearChunksMs:F2}, isl={ResultA2.AvgSimIslandsMs:F2}], pop={ResultA2.AvgActorsCount:F0}, bld={ResultA2.AvgBuildingsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
             sb.AppendLine($"Delta B vs avg(A1,A2): frame={frameDelta:+0.0;-0.0;0.0}% ({ResultB.AvgFrameMs - baseFrame:+0.00;-0.00;0.00}ms), actors={actorsDelta:+0.0;-0.0;0.0}%, norm={normDelta:+0.0;-0.0;0.0}%");
             sb.AppendLine($"Delta MetaChain: total={metaTotalDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMetaChainMs - baseMetaTotal:+0.000;-0.000;0.000}ms) | obj={metaObjDelta:+0.0;-0.0;0.0}%, units={metaUnitsDelta:+0.0;-0.0;0.0}%, houses={metaHousesDelta:+0.0;-0.0;0.0}%, prep={metaPrepDelta:+0.0;-0.0;0.0}%");
+            sb.AppendLine($"Delta SimZones: total={simZonesDelta:+0.0;-0.0;0.0}% ({ResultB.AvgSimZonesMs - baseSimZones:+0.000;-0.000;0.000}ms/f) | units={simUnitsDelta:+0.0;-0.0;0.0}%, bld={simBldDelta:+0.0;-0.0;0.0}%, tiles={simTilesDelta:+0.0;-0.0;0.0}%, chunks={simChunksDelta:+0.0;-0.0;0.0}%, isl={simIslandsDelta:+0.0;-0.0;0.0}%");
             if (popDriftWarn)
             {
                 sb.AppendLine("WARNING: Population drifted >10% across phases; rely primarily on normalized us/actor metric.");
@@ -350,6 +387,12 @@ namespace SmoothWorldBox.Diagnostics
             _sumMetaDirtyUnitsMs = 0.0;
             _sumMetaHousesMs = 0.0;
             _sumMetaPrepMs = 0.0;
+            _sumSimZonesMs = 0.0;
+            _sumSimCheckUnitsMs = 0.0;
+            _sumSimCheckBuildingsMs = 0.0;
+            _sumSimClearTilesMs = 0.0;
+            _sumSimClearChunksMs = 0.0;
+            _sumSimIslandsMs = 0.0;
             _sumActorsCount = 0.0;
             _sumBuildingsCount = 0.0;
             _metricSamples = 0;

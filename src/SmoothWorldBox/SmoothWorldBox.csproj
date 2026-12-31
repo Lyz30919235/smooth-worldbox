@@ -51,6 +51,14 @@
       <HintPath>../../game_refs/Managed/UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>../../game_refs/Managed/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>../../game_refs/Managed/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Unity.Mathematics">
       <HintPath>../../game_refs/Managed/Unity.Mathematics.dll</HintPath>
       <Private>false</Private>

@@ -195,3 +195,60 @@
 3. **合成冲突 Mod 真机验证（`HarmonyGuard`）**：构造临时第三方 NML 探针 Mod 分别对 `City.listBuilding`（Postfix）与 `Actor.checkHomeBuilding`（Prefix）打补丁，实机启动加载 6 号存档证实 `PostInit` 准确拦截冲突，将 `meta_dirty_buildings` 与 `meta_units_and_houses` 原子降级为 `DegradedByConflict (patches=0, trips=0)` 并安全回退原版运行，其余无冲突模块（`adaptive_parallel`、`region_path_cache`）保持 `Active`，全程零异常（验证完成后已移除临时探针）。
 4. **对 v0.1 单轮 `actors` 数据的修正**：多轮复测证实稳态下 `actors` 自身基本持平（`+0.6% / +0.9%`），说明 v0.1 单轮 `actors=-9.8%` 含有较高世界动态噪声；真正稳定可复现的整帧大头收益来自 v0.2 元对象脏检查链并行化。
 5. **稳定性与模拟一致性**：全部实机压测中 `Player.log` 零 SmoothWorldBox 异常/警告、全模组 7 处补丁 `trips=0`，人口（`7,979 -> ~7,000`）与建筑（`24,252 -> ~22,600–24,025`）演化一致，且 6 号存档保持完全只读。
+
+---
+
+## 8. v0.3 定向反编译审计、白箱探针与多轮实测（`sim_zones` 无损深挖与 `cities` 实证评估）
+
+> 核验日期：`2026-12-31`；核验对象：反编译 `SimObjectsZones`、`ChunkObjectContainer`、`MapChunk`、`MapChunkManager`、`WorldTile`、`TileZone`、`TileIsland`、`IslandsCalculator`、`Building`、`BuildingManager`、`Kingdom`、`City`、`CityManager`、`CityBehCheckFarms`，以及 6 号大人口存档与 14 号小人口存档只读实机压测。
+
+### 8.1 白箱探针实证：`cities` 为何不硬做，而 `sim_zones` 是绝佳低冲突切入点
+
+在 6 号存档（`Plemonora`，`~7,450–7,666` 人口 / `24,144` 建筑 / `32` 城市，`x5` 倍速）上运行临时白箱探针（已于测试后移除）得到两项关键实证：
+
+1. **`CityManager.update`（`cities`，实测 `1.166 ms/帧`）不适合硬做跨城市并行**：
+   - `updateTotalFood` 仅 `0.091 ms/帧`、`updateCitizens` 仅 `0.021 ms/帧`（合计仅 `0.112 ms/帧`，低于线程池同步收益门槛）；
+   - `updateCityStatus` 为 `0.456 ms/帧`，但 **每帧平均仅 `1.61` 个脏城市**（`1,252` 次 / `776` 帧），缺乏跨城市并行宽度，且内部调用非线程安全的 `buildings.LoopRandom()`（`Randy`）、静态共享 `MetaObject<CityData>._family_counter` 及 `CityBehCheckFarms`；
+   - `ai.update`（`0.120 ms/帧`）+ `ai.updateSingleTasks`（`0.434 ms/帧`）合计 `0.554 ms/帧`（占 `47.5%`），属于高冲突玩法 AI 状态写路径。
+   - **结论**：诚实记录实证数据，v0.3 不强行并行化 `cities`。
+
+2. **`SimObjectsZones.recalc`（`sim_zones`，`0.1s` 触发一次，均摊 `1.7–2.1 ms/帧`，每 ~6 帧爆发 `10.5–12.5 ms` 长帧尖刺）具备极高无损优化空间**：
+   - `checkUnits`：`4.88–5.01 ms/次`（最大头；随机访问 `WorldTile._units` 与 `ChunkObjectContainer`）；
+   - `checkBuildings`：`1.88–2.72 ms/次`（全图 `24,151` 栋建筑全扫，但 `buildings_dirty` 触发时平均仅 `17.89 / 1,024` 个脏区块、含 `571.7` 栋建筑——**`42x` 算法冗余**）；
+   - `clear_tiles`：`1.58–1.80 ms/次`（平均清理 `6,471.5` 个互不重复 `WorldTile._units`）；
+   - `islands.recalcActors`：`1.43–1.44 ms/次`（`actor → current_tile → region → island` 三级指针跳转缓存未命中）；
+   - `clear_chunks`：`1.11–1.16 ms/次`（`1,024` 个独立 `MapChunk.objects` 容器清理）。
+
+### 8.2 并发陷阱与严格模拟等价不变量
+
+- **`Kingdom.isEnemy()` 静态字典竞态避坑**：反编译 `Kingdom.isEnemy` 证实其写入非线程安全的 `cache_enemy_check.dict`；因此 `sim_zones_units` 工作线程绝不调用 `isEnemy()`，仅基于纯只读字段预筛出极少数占领/敌对候选，统一交回主线程按原版顺序调用 `updateConquest` 与 `isEnemy`。
+- **`Building.chunk` 与 `TileZone.buildings_all` 严格对齐**：反编译 `Building.setBuilding`、`BuildingManager` 与 `MapChunkManager` 证实每栋建筑都在 `current_tile.zone.buildings_all` 中注册、`building.chunk == current_tile.chunk`，且每个 `MapChunk` 持有完整 `chunk.zones`；扫描全部 `chunks`（1,024 个 bool）即可覆盖通过 `setBuildingsDirty(chunk)` 或 `clearObjects(true)` 标脏的全部区块，不漏 `fullClear()` 路径。
+- **零锁分片与顺序等价**：`sim_zones_units` 按 `(uint)chunk.id & (W - 1)` 模分区将所有格子与区块划归互不重叠的工作线程，阶段二按 `w = 0..W-1` 顺序写入，保证每个 `tile._units` 与 `chunk.objects` 的元素集合及顺序与原版完全一致；`sim_zones_islands` 并行预解析指针后在主线程按 `0..count-1` 顺序追加 `island.actors`。
+
+### 8.3 v0.3 实机多轮 A/B/A 对照与合成冲突验证
+
+1. **6 号大人口存档单子路径隔离（`x5`，各 2 轮，其余 8 项关闭）**：
+   - 仅 `sim_zones_buildings`：`checkBuildings` **`-96.5% / -85.4%`**，`sim_zones` 总计 **`-10.3% / -15.0%`**（`trips=0`）。
+   - 仅 `sim_zones_units`：`checkUnits` **`-71.4% / -73.1%`**，`sim_zones` 总计 **`-33.3% / -36.8%`**，P95 降 `8.1–9.2 ms`（`trips=0`）。
+   - 仅 `sim_zones_clear`：`clear_tiles` **`-76.4% / -75.9%`**，`clear_chunks` 首轮 **`-74.1%`**（稳态 `last=0.279ms`，次轮 B 期偶发单次 GC 停顿），`trips=0`。
+   - 仅 `sim_zones_islands`：`islands.recalcActors` **`-51.9% / -53.6%`**，`sim_zones` 总计 **`-20.4% / -15.3%`**（`trips=0`）。
+
+2. **6 号大人口存档全默认模块叠加（3 轮，`1.5s` 预热 + `8.0s` 采样，`7,194–7,653` 人口 / `22,521–24,262` 建筑）**：
+
+| 轮次 | 整帧 Delta (ms) | P95 (A均值 → B) | `MetaChain` Delta | `SimZones` 均摊 Delta | `SimZones` 各子项压降（`units / bld / tiles / chunks / isl`） |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| Round 1 | **`-20.4%` (`-6.90 ms`)** | `47.5 → 34.8 ms` (`-12.7 ms`) | `-43.3%` (`-2.096 ms`) | **`-72.8%` (`-1.501 ms/f`)** | `-76.1% / -93.9% / -71.2% / -69.1% / -46.9%` |
+| Round 2 | **`-7.2%` (`-2.54 ms`)** | `47.5 → 41.3 ms` (`-6.2 ms`) | `-48.3%` (`-3.240 ms`) | **`-71.7%` (`-1.680 ms/f`)** | `-75.2% / -85.4% / -72.2% / -70.3% / -42.3%` |
+| Round 3 | **`-9.6%` (`-3.22 ms`)** | `47.5 → 39.1 ms` (`-8.4 ms`) | `-49.3%` (`-2.976 ms`) | **`-73.0%` (`-1.754 ms/f`)** | `-75.8% / -92.9% / -72.4% / -54.5% / -54.3%` |
+| **三轮均值** | **`-12.4%` (`-4.22 ms`)** | **`-9.1 ms`** | **`-47.0%` (`-2.771 ms`)** | **`-72.5%` (`-1.645 ms/f`)** | 全 12 处补丁 `trips=0` |
+
+3. **小人口（`<500`）防负优化回归（14 号存档，`x5`，2 轮，实机 `9–46` 单位 / `1,859–2,287` 建筑）**：
+   - 帧时间稳定 `16.67 ms (60.0 FPS)`（`0.0% / -0.1%`），零负优化；
+   - `sim_zones_units` / `sim_zones_clear` / `sim_zones_islands` / `meta_units_and_houses` / `meta_dirty_buildings(city)` 并行分支均由阈值保护自动回退串行（`par=0`）；
+   - `adaptive_parallel` 在 1 批次小人口下压降 `actors` 步耗 **`-48.1% / -19.0%`**，`sim_zones_buildings` 脏区块快路径仍贡献 **`-74.7% / -74.1%`** 收益。
+
+4. **4 条 v0.3 子路径实机合成冲突探针（4/4 精准单子路径隔离通过）**：
+   - 第三方探针打 `ChunkObjectContainer.addBuilding`（Postfix）→ 仅 `sim_zones_buildings` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`；
+   - 第三方探针打 `SimObjectsZones.addUnit`（Postfix）→ 仅 `sim_zones_units` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`；
+   - 第三方探针打 `WorldTile.clearUnits`（Postfix）→ 仅 `sim_zones_clear` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`；
+   - 第三方探针打 `IslandsCalculator.recalcActors`（Prefix）→ 仅 `sim_zones_islands` 降级为 `DegradedByConflict (patches=0, trips=0)`，其余 7 模块 `Active`。

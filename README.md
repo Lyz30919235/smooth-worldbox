@@ -6,8 +6,12 @@
 
 ## 当前状态
 
-- **已完成**：原版 `0.51.2` 并行管线与元对象脏检查链反编译审计、MIT 开源协议落地、**SmoothWorldBox v0.2** 源码实现与离线 `dotnet build -c Release` 零警告通过，以及在本地约 7,000–8,000 人口大存档（`x5` 倍速，只读 + SaveGuard）上完成多轮单模块隔离与叠加 A/B/A 实机压测及合成冲突 Mod 降级实证（修订定稿稳态整帧 `-8.9% ~ -11.7%`、三轮均值 `-10.3%`、元对象链 `-46.4% ~ -54.0%`、零异常零熔断，详见 [docs/context/NOW.md](docs/context/NOW.md)）。
-- **下一步**：补充小/超大人口档位及多第三方 Mod 共存联调，并评估 v0.3 候选热点（`sim_zones`、`cities`、`b3_findEnemyTarget`）。
+- **已完成（v0.3）**：
+  - 在 v0.1/v0.2（自适应并行调度、区域寻路零分配缓存、元对象脏检查链并行化）基础上，坚持 **100% 严格模拟等价**（保留原版 `0.1s` 触发频率、不做有损节流），新增 4 条 1:1 独立开关与独立冲突降级的 `sim_zones` 空间索引子路径（`sim_zones_buildings`、`sim_zones_units`、`sim_zones_clear`、`sim_zones_islands`），并对 `cities` 做了白箱探针实证评估（确认不适合硬做并行，诚实记录数据）。
+  - 新增完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`，在 NML 模组配置面板顶部及 F10 诊断窗口底部新增一键用浏览器打开使用说明页面的按钮。
+  - 离线 `dotnet build -c Release` 零警告通过；在 6 号大人口存档（`~7,200–7,700` 人口，`x5`，只读 + SaveGuard）三轮叠加实测 `sim_zones` **`-72.5%`**、元对象链 **`-47.0%`**、整帧均值 **`-12.4%`（`-4.22 ms`）**、P95 降 **`6.2–12.7 ms`**；14 号小人口存档（`<500`）零负优化；4 条 v0.3 子路径合成冲突探针 **4/4** 精准单子路径降级通过（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **使用说明与全部开关注释**：请直接阅读 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，或在游戏内打开 NeoModLoader 的 SmoothWorldBox 配置面板点击顶部 **「打开使用说明（浏览器）」** 按钮。
+- **下一步**：评估 `b3_findEnemyTarget` 只读预热方案及开展真实多第三方玩法 Mod 组合的长时联调。
 
 ## 目标运行环境
 
@@ -23,6 +27,7 @@
 
 ## 文档入口
 
+- 使用说明与全部开关注释：[docs/USER_GUIDE.md](docs/USER_GUIDE.md)
 - 条件路由索引：[PROJECT_INDEX.md](PROJECT_INDEX.md)
 - 长期协作与读写/Git 规则：[AGENTS.md](AGENTS.md)
 - 当前进度与下一步：[docs/context/NOW.md](docs/context/NOW.md)

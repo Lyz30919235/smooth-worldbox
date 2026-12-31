@@ -55,8 +55,17 @@
   3. 暂缓并行化 `b3_findEnemyTarget`（静态 `EnemiesFinder` 池与非线程安全 `Randy`）和 `u10_checkSmoothMovement`（`x5` 倍速下跨格进入 `updatePathMovement` 比例高），留待 v0.3 进一步评估。
 - **影响范围**：v0.2 模组架构、默认配置项、F10 诊断与多轮 A/B/A 基准验证体系。
 
+### `DEC-009`：SmoothWorldBox v0.3 空间索引无损深挖、诚实淘汰 `cities` 并行及内置离线浏览器说明页
+- **日期**：`2026-12-31`
+- **来源**：用户明确确认 v0.3 方案及新增使用说明与配置面板跳转按钮需求，结合 6 号/14 号存档白箱探针与多轮实测（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#8-v03-定向反编译审计白箱探针与多轮实测sim_zones-无损深挖与-cities-实证评估)）
+- **决定**：
+  1. **100% 严格模拟等价优化 `sim_zones`**：保留原版 `0.1s` 触发频率，不做任何有损节流，将 `SimObjectsZones` 与 `IslandsCalculator.recalcActors` 拆分为 4 条完全独立、1:1 暴露开关且独立做 `HarmonyGuard` 目标/伴随方法扫描与熔断降级的子路径：`sim_zones_buildings`、`sim_zones_units`、`sim_zones_clear`、`sim_zones_islands`。四条子路径均经单路径隔离与 3 轮叠加压测验证显著正收益，全部留存。
+  2. **诚实放弃 `cities` 并行化**：白箱探针实证 `CityManager.update`（`1.17 ms/帧`）中纯统计段 `updateTotalFood`（`0.091 ms`）+ `updateCitizens`（`0.021 ms`）占比过小，`updateCityStatus`（`0.456 ms`）每帧平均仅 `1.61` 个脏城市且含非线程安全随机遍历，其余近半为高冲突 AI 逻辑，故 v0.3 不强行接入。
+  3. **全开关使用说明与配置面板浏览器按钮**：在仓库内提供 [../USER_GUIDE.md](../USER_GUIDE.md)，并随 Mod 打包自包含离线网页 `guide.html`（无外网依赖、不含隐私路径）；通过 `ConfigGuideButton` 在 NML `ModConfigureWindow`（仅限 SmoothWorldBox 自身配置页）顶部与 F10 诊断窗口底部提供点击直接调用系统浏览器打开使用说明页面的按钮。
+- **影响范围**：SmoothWorldBox v0.3 模块架构、`default_config.json`、`Locales/`、`scripts/package_mod.sh` 与用户文档体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）
 
-- **v0.3 方向候选**：待用户确认是否继续探索 `sim_zones`（`~1.5 ms`）、`cities`（`~1.2 ms`）或设计主线程预热 + 线程局部只读索敌的 `b3_findEnemyTarget` 优化。
+- **v0.4 方向候选**：待用户确认是否继续探索主线程预热 + 线程局部只读索敌的 `b3_findEnemyTarget`（`~1.2–1.4 ms`），或进一步做真实多第三方 0.51.x 玩法 Mod 组合的长时联调。

@@ -2,6 +2,7 @@ using NeoModLoader.api;
 using SmoothWorldBox.Core;
 using SmoothWorldBox.Diagnostics;
 using SmoothWorldBox.Pilots;
+using SmoothWorldBox.UI;
 using UnityEngine;
 
 namespace SmoothWorldBox
@@ -34,15 +35,33 @@ namespace SmoothWorldBox
                 FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
                 "Parallel Meta Units & Houses",
                 "元对象单位/住房并行检查");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeySimZonesBuildings,
+                "SimZones Dirty-Chunk Buildings",
+                "空间索引脏区块建筑重建");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeySimZonesUnits,
+                "SimZones Partitioned Parallel Units",
+                "空间索引单位分区并行重建");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeySimZonesClear,
+                "SimZones Parallel Tile & Chunk Clear",
+                "空间索引格子/区块并行清理");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeySimZonesIslands,
+                "SimZones Parallel Island Actors",
+                "空间索引岛屿单位并行重算");
 
+            string folderPath = GetDeclaration()?.FolderPath;
             ModSettings.LoadFrom(GetConfig());
+            GuideLauncher.Initialize(folderPath);
             PerfCollector.Initialize();
             BenchmarkRunner.Initialize();
             DiagnosticWindow.Initialize();
-            AutoBenchmarkRunner.Initialize(GetDeclaration()?.FolderPath);
+            AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.2 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.3 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -60,6 +79,11 @@ namespace SmoothWorldBox
             RegionPathCacheOptimizer.RegisterPatches(_harmonyGuard);
             MetaDirtyBuildingsParallel.RegisterPatches(_harmonyGuard);
             MetaUnitsAndHousesParallel.RegisterPatches(_harmonyGuard);
+            SimZonesBuildingsPilot.RegisterPatches(_harmonyGuard);
+            SimZonesUnitsPilot.RegisterPatches(_harmonyGuard);
+            SimZonesClearPilot.RegisterPatches(_harmonyGuard);
+            SimZonesIslandsPilot.RegisterPatches(_harmonyGuard);
+            ConfigGuideButton.Install();
             SyncPilotStates();
 
             FeatureRecord[] records = FeatureCircuitBreaker.GetSnapshot();
@@ -95,7 +119,11 @@ namespace SmoothWorldBox
             ChunkBatchesPilot.RestoreDefaults();
             MetaDirtyBuildingsParallel.ClearScratch();
             MetaUnitsAndHousesParallel.ClearScratch();
+            SimZonesBuildingsPilot.ClearScratch();
+            SimZonesUnitsPilot.ClearScratch();
+            SimZonesIslandsPilot.ClearScratch();
             PerfCollector.Shutdown();
+            ConfigGuideButton.Uninstall();
             _harmonyGuard?.UnpatchAll();
         }
 
@@ -119,6 +147,18 @@ namespace SmoothWorldBox
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
                 ModSettings.EnableMetaUnitsAndHouses ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeySimZonesBuildings,
+                ModSettings.EnableSimZonesBuildings ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeySimZonesUnits,
+                ModSettings.EnableSimZonesUnits ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeySimZonesClear,
+                ModSettings.EnableSimZonesClear ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeySimZonesIslands,
+                ModSettings.EnableSimZonesIslands ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
         }
     }
 }

@@ -23,6 +23,17 @@ namespace SmoothWorldBox.Core
         public static bool EnableMetaUnitsAndHouses = true;
         public static int MinParallelMetaActors = 1024;
 
+        public static bool EnableSimZonesBuildings = true;
+        public static int MinParallelDirtyChunks = 32;
+
+        public static bool EnableSimZonesUnits = true;
+        public static int MinParallelSimUnits = 1024;
+
+        public static bool EnableSimZonesClear = true;
+        public static int MinParallelClearTiles = 1024;
+
+        public static bool EnableSimZonesIslands = true;
+
         // Temporary override used strictly by BenchmarkRunner A/B/A phases.
         public static bool BenchmarkOverrideActive;
         public static bool BenchmarkPilotsEnabled;
@@ -41,6 +52,18 @@ namespace SmoothWorldBox.Core
 
         public static bool EffectiveMetaUnitsAndHouses =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMetaUnitsAndHouses) : EnableMetaUnitsAndHouses;
+
+        public static bool EffectiveSimZonesBuildings =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableSimZonesBuildings) : EnableSimZonesBuildings;
+
+        public static bool EffectiveSimZonesUnits =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableSimZonesUnits) : EnableSimZonesUnits;
+
+        public static bool EffectiveSimZonesClear =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableSimZonesClear) : EnableSimZonesClear;
+
+        public static bool EffectiveSimZonesIslands =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableSimZonesIslands) : EnableSimZonesIslands;
 
         public static void LoadFrom(ModConfig config)
         {
@@ -66,6 +89,17 @@ namespace SmoothWorldBox.Core
 
             EnableMetaUnitsAndHouses = ReadBool(config, "Pilots", "swb_enable_meta_units_and_houses", EnableMetaUnitsAndHouses);
             MinParallelMetaActors = ClampInt(ReadInt(config, "Pilots", "swb_min_parallel_meta_actors", MinParallelMetaActors), 256, 8192);
+
+            EnableSimZonesBuildings = ReadBool(config, "SimZones", "swb_enable_sim_zones_buildings", EnableSimZonesBuildings);
+            MinParallelDirtyChunks = ClampInt(ReadInt(config, "SimZones", "swb_min_parallel_dirty_chunks", MinParallelDirtyChunks), 4, 256);
+
+            EnableSimZonesUnits = ReadBool(config, "SimZones", "swb_enable_sim_zones_units", EnableSimZonesUnits);
+            MinParallelSimUnits = ClampInt(ReadInt(config, "SimZones", "swb_min_parallel_sim_units", MinParallelSimUnits), 256, 8192);
+
+            EnableSimZonesClear = ReadBool(config, "SimZones", "swb_enable_sim_zones_clear", EnableSimZonesClear);
+            MinParallelClearTiles = ClampInt(ReadInt(config, "SimZones", "swb_min_parallel_clear_tiles", MinParallelClearTiles), 256, 8192);
+
+            EnableSimZonesIslands = ReadBool(config, "SimZones", "swb_enable_sim_zones_islands", EnableSimZonesIslands);
         }
 
         public static void OnUseChineseUiChanged(bool value) => UseChineseUI = value;
@@ -80,6 +114,13 @@ namespace SmoothWorldBox.Core
         public static void OnMinParallelCitiesChanged(int value) => MinParallelCities = ClampInt(value, 2, 32);
         public static void OnMetaUnitsAndHousesChanged(bool value) => EnableMetaUnitsAndHouses = value;
         public static void OnMinParallelMetaActorsChanged(int value) => MinParallelMetaActors = ClampInt(value, 256, 8192);
+        public static void OnSimZonesBuildingsChanged(bool value) => EnableSimZonesBuildings = value;
+        public static void OnMinParallelDirtyChunksChanged(int value) => MinParallelDirtyChunks = ClampInt(value, 4, 256);
+        public static void OnSimZonesUnitsChanged(bool value) => EnableSimZonesUnits = value;
+        public static void OnMinParallelSimUnitsChanged(int value) => MinParallelSimUnits = ClampInt(value, 256, 8192);
+        public static void OnSimZonesClearChanged(bool value) => EnableSimZonesClear = value;
+        public static void OnMinParallelClearTilesChanged(int value) => MinParallelClearTiles = ClampInt(value, 256, 8192);
+        public static void OnSimZonesIslandsChanged(bool value) => EnableSimZonesIslands = value;
 
         public static int ClampInt(int value, int min, int max)
         {

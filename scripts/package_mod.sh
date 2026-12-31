@@ -10,8 +10,9 @@ mkdir -p "$OUT_DIR"
 
 cp "$SRC_DIR/mod.json" "$OUT_DIR/"
 cp "$SRC_DIR/default_config.json" "$OUT_DIR/"
+cp "$SRC_DIR/guide.html" "$OUT_DIR/"
 cp -r "$SRC_DIR/Locales" "$OUT_DIR/"
 cp -r "$SRC_DIR/Code" "$OUT_DIR/"
 
-echo "Packaged SmoothWorldBox v0.2 (NML source-load layout) -> $OUT_DIR"
+echo "Packaged SmoothWorldBox v0.3 (NML source-load layout) -> $OUT_DIR"
 find "$OUT_DIR" -type f | sort

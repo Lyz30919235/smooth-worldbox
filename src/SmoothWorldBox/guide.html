@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmoothWorldBox v0.3 — 使用说明与全开关注释 / User Guide</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162032;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --code-bg: #0b1220;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header {
+      background: linear-gradient(135deg, #0b1220 0%, #172554 60%, #0f172a 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 20px 22px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: 0.2px;
+      color: #f8fafc;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      min-width: 240px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .lang-btn {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .lang-btn:hover { background: rgba(56, 189, 248, 0.25); }
+    nav.toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    nav.toc a {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.86rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+    }
+    nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+    main { padding: 26px 0 64px; }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      color: #f8fafc;
+      border-left: 4px solid var(--accent);
+      padding-left: 10px;
+    }
+    h3 {
+      margin: 18px 0 10px;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card .label { color: var(--muted); font-size: 0.82rem; }
+    .card .value { font-size: 1.15rem; font-weight: 700; color: #f8fafc; margin-top: 4px; }
+    .card .note { color: var(--muted); font-size: 0.84rem; margin-top: 4px; }
+    .option-list {
+      display: grid;
+      gap: 12px;
+    }
+    .option-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      transition: border-color 0.15s ease;
+    }
+    .option-card:hover { border-color: #475569; }
+    .option-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .option-title {
+      font-weight: 700;
+      font-size: 1.02rem;
+      color: #f8fafc;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .badge.id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      color: var(--accent);
+      border-color: var(--border);
+    }
+    .badge.on { background: var(--ok-soft); color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .badge.off { background: var(--warn-soft); color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .badge.slider { background: var(--accent-soft); color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }
+    .badge.danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+    .option-desc {
+      margin: 0;
+      font-size: 0.93rem;
+      color: #cbd5e1;
+    }
+    .option-meta {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+      font-size: 0.88em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: #f8fafc; background: var(--panel-alt); }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 18px;
+    }
+    body.lang-en .zh { display: none !important; }
+    body.lang-zh .en { display: none !important; }
+    .hidden-by-filter { display: none !important; }
+  </style>
+</head>
+<body class="lang-zh">
+  <header>
+    <div class="container">
+      <div class="header-row">
+        <div>
+          <h1>
+            <span class="zh">SmoothWorldBox v0.3 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.3 — User Guide &amp; Config Reference</span>
+          </h1>
+          <p class="subtitle">
+            <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
+            <span class="en">For WorldBox 0.51.2 + NeoModLoader · 100% Strict Simulation Equivalence · High Mod Compatibility · Offline Guide</span>
+          </p>
+        </div>
+        <div class="controls">
+          <input id="filterInput" class="search-box" type="text" placeholder="搜索开关 ID / 关键词 (Search config ID...)">
+          <button id="langToggle" class="lang-btn" type="button">English / 中文</button>
+        </div>
+      </div>
+      <nav class="toc">
+        <a href="#quickstart"><span class="zh">快速上手</span><span class="en">Quick Start</span></a>
+        <a href="#group-diagnostics"><span class="zh">1. 诊断面板</span><span class="en">1. Diagnostics</span></a>
+        <a href="#group-pilots"><span class="zh">2. 核心与元对象调优</span><span class="en">2. Core &amp; Meta Pilots</span></a>
+        <a href="#group-simzones"><span class="zh">3. 空间索引无损加速 (SimZones)</span><span class="en">3. SimZones (v0.3)</span></a>
+        <a href="#compat"><span class="zh">冲突降级与状态徽章</span><span class="en">Conflict Guard &amp; Badges</span></a>
+        <a href="#presets"><span class="zh">场景推荐预设</span><span class="en">Recommended Presets</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="quickstart">
+      <h2><span class="zh">快速上手与核心特性</span><span class="en">Quick Start &amp; Highlights</span></h2>
+      <p class="zh">
+        <strong>SmoothWorldBox</strong> 不做任何“抽帧、减频、跳算”等有损节流，完全保留原版模拟逻辑与 <code>0.1s</code> 空间索引频率；所有优化均基于<strong>脏区块局部减量 + 零分配数据结构 + 线程安全并行计算与主线程有序提交</strong>，并为每条子路径单独提供 1:1 开关、冲突预检和异常熔断保护。
+      </p>
+      <p class="en">
+        <strong>SmoothWorldBox</strong> performs zero lossy throttling and preserves vanilla simulation semantics (including the exact <code>0.1s</code> spatial index cadence). Every speedup relies on <strong>dirty-chunk reduction, zero-allocation buffers, and lock-free parallel compute with deterministic main-thread commit</strong>, guarded by per-subpath 1:1 toggles, Harmony conflict detection, and circuit-breaker fallback.
+      </p>
+      <div class="summary-grid">
+        <div class="card">
+          <div class="label"><span class="zh">快捷键</span><span class="en">Hotkey</span></div>
+          <div class="value">F10</div>
+          <div class="note"><span class="zh">随时开关白箱多核诊断窗口、热点 Top-N 与一键只读 A/B/A 压测</span><span class="en">Toggle white-box diagnostics, live Top-N hotspots, and built-in read-only A/B/A benchmark</span></div>
+        </div>
+        <div class="card">
+          <div class="label"><span class="zh">大人口实测（7,200–7,700 人口, x5）</span><span class="en">Large Save Measured (7.2k–7.7k pop, x5)</span></div>
+          <div class="value">SimZones -72.5%</div>
+          <div class="note"><span class="zh">元对象链 -47.0%，整帧均值 -12.4%，P95 尖刺下降 6.2–12.7 ms</span><span class="en">MetaChain -47.0%, Avg Frame -12.4%, P95 spikes cut by 6.2–12.7 ms</span></div>
+        </div>
+        <div class="card">
+          <div class="label"><span class="zh">小人口保护（&lt;500 人口）</span><span class="en">Small Map Protection (&lt;500 pop)</span></div>
+          <div class="value"><span class="zh">自动回退串行</span><span class="en">Auto Serial Fallback</span></div>
+          <div class="note"><span class="zh">低于阈值零开销回退原版串行，同时保留脏区块快路径正收益</span><span class="en">Parallel paths automatically fall back below thresholds; zero negative scaling</span></div>
+        </div>
+        <div class="card">
+          <div class="label"><span class="zh">Mod 冲突策略</span><span class="en">Mod Compatibility</span></div>
+          <div class="value"><span class="zh">单子路径精准降级</span><span class="en">Per-Subpath Degradation</span></div>
+          <div class="note"><span class="zh">检测到外部补丁冲突时仅停用受影响子路径（patches=0），其余继续加速</span><span class="en">Only the conflicting subpath degrades to vanilla (patches=0); others stay Active</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="group-diagnostics">
+      <h2><span class="zh">1. 分组：Diagnostics（诊断面板）</span><span class="en">1. Group: Diagnostics</span></h2>
+      <div class="option-list">
+        <div class="option-card" data-search="swb_use_chinese_ui diagnostics ui chinese english f10 语言 界面 中文">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">F10 面板使用中文界面</span><span class="en">Use Chinese UI (F10 Panel)</span></div>
+            <div class="badges">
+              <span class="badge id">swb_use_chinese_ui</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">切换按 <code>F10</code> 呼出的白箱诊断窗口的中英文界面（也可在窗口右上角点击 <code>EN / 中文</code> 按钮随时切换）。不影响游戏本体语言设置。</span>
+            <span class="en">Switches the F10 white-box diagnostic overlay between Chinese and English (can also be toggled live via the top-right button). Does not alter the game language.</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="group-pilots">
+      <h2><span class="zh">2. 分组：Pilots（核心调度、寻路缓存与元对象并行）</span><span class="en">2. Group: Pilots (Core Scheduler, Path Cache &amp; Meta Parallel)</span></h2>
+      <div class="option-list">
+        <div class="option-card" data-search="swb_enable_adaptive_parallel adaptive parallel scheduler jobmanagerbase 自适应 并行 调度 批次">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">自适应并行调度</span><span class="en">Adaptive Parallel Scheduler</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_adaptive_parallel</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">优化原版 <code>JobManagerBase.updateBaseJobsParallel</code>：当活跃批次数低于阈值时自动改走主线程串行，消除小地图/低人口下的线程池同步开销（小人口实测 <code>actors</code> 降耗 19%–48%），并同步最大并行线程上限。</span>
+            <span class="en">Guards vanilla <code>JobManagerBase.updateBaseJobsParallel</code>: runs tiny batch counts serially on the main thread to eliminate thread-pool wake overhead (-19% to -48% actors step on small worlds) and applies MaxDegreeOfParallelism.</span>
+          </p>
+          <div class="option-meta"><span class="zh">建议：保持开启。</span><span class="en">Recommendation: Keep enabled.</span></div>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_batches min parallel batches 最小并行批次数 阈值 1 32">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">最小并行批次数</span><span class="en">Min Parallel Batches</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_batches</span>
+              <span class="badge slider"><span class="zh">默认：4（范围 1 ~ 32）</span><span class="en">Default: 4 (Range 1–32)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">活跃批次数（原版每批最多 256 个单位或建筑）达到该阈值后才调用 <code>Parallel.ForEach</code>；低于此值走主线程串行。</span>
+            <span class="en">Minimum active batch count (up to 256 entities per batch in vanilla) before calling <code>Parallel.ForEach</code>; smaller counts execute serially.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_max_parallel_threads max parallel threads maxdegreeofparallelism 最大并行线程数 核数 0 32">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">最大并行线程数（0=自动）</span><span class="en">Max Parallel Threads (0=Auto)</span></div>
+            <div class="badges">
+              <span class="badge id">swb_max_parallel_threads</span>
+              <span class="badge slider"><span class="zh">默认：0（范围 0 ~ 32）</span><span class="en">Default: 0 (Range 0–32)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">控制 <code>World.world.parallel_options.MaxDegreeOfParallelism</code>，统一限制原版与 SmoothWorldBox 的最大并发线程数。<code>0</code> 表示沿用原版默认（<code>-1</code>，由系统线程池自动调度）。</span>
+            <span class="en">Controls <code>World.world.parallel_options.MaxDegreeOfParallelism</code> for both vanilla and SmoothWorldBox workers. <code>0</code> keeps vanilla default (<code>-1</code>, automatic thread pool).</span>
+          </p>
+          <div class="option-meta"><span class="zh">调优：若边玩边录屏/直播出现画面卡顿，可设为 CPU 逻辑核数的 50%–75%。</span><span class="en">Tip: Set to 50%–75% of logical cores if streaming/recording simultaneously.</span></div>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_chunk_batches chunk batches debugoption 区块 分批 实验">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">原版 ChunkBatches 分批开关</span><span class="en">Vanilla ChunkBatches Option</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_chunk_batches</span>
+              <span class="badge off"><span class="zh">默认：关闭 (false)</span><span class="en">Default: OFF (false)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">热开关原版内置但默认关闭的 <code>DebugOption.ChunkBatches</code>。实测在多数场景下收益不稳定，故默认关闭，保留供玩家在 F10 A/B/A 压测中对比。</span>
+            <span class="en">Safely toggles vanilla's hidden <code>DebugOption.ChunkBatches</code> flag. Kept OFF by default because gains vary by CPU/map; useful for F10 A/B/A testing.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_chunk_batch_size debug_batch_size 区块批处理大小 128 4 1024">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">区块批处理大小</span><span class="en">Chunk Batch Size</span></div>
+            <div class="badges">
+              <span class="badge id">swb_chunk_batch_size</span>
+              <span class="badge slider"><span class="zh">默认：128（范围 4 ~ 1024）</span><span class="en">Default: 128 (Range 4–1024)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">仅在开启 <code>swb_enable_chunk_batches</code> 时生效，对应原版 <code>ParallelHelper.DEBUG_BATCH_SIZE</code>。</span>
+            <span class="en">Active only when <code>swb_enable_chunk_batches</code> is ON; sets <code>ParallelHelper.DEBUG_BATCH_SIZE</code>.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_region_path_cache regionpathfinder 区域寻路 缓存 零分配 gc">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">区域寻路零分配缓存</span><span class="en">RegionPath Zero-Alloc Cache</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_region_path_cache</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">用 64 位整数复合键与有界 FIFO 淘汰替换原版 <code>RegionPathFinder</code> 的字符串拼接键及满 1000 条整表清空抖动，减少 GC 分配。</span>
+            <span class="en">Replaces string-concatenated cache keys and 1000-entry full-table clears in <code>RegionPathFinder</code> with 64-bit integer keys and bounded FIFO eviction.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_region_path_cache_cap 区域寻路缓存上限 4096 512 16384">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">区域寻路缓存上限</span><span class="en">RegionPath Cache Capacity</span></div>
+            <div class="badges">
+              <span class="badge id">swb_region_path_cache_cap</span>
+              <span class="badge slider"><span class="zh">默认：4096（范围 512 ~ 16384）</span><span class="en">Default: 4096 (Range 512–16384)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">每个 <code>RegionPathFinder</code> 实例最多缓存的路径条数，超出后按先进先出淘汰最旧条目。</span>
+            <span class="en">Maximum cached region paths per <code>RegionPathFinder</code> instance before FIFO eviction.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_meta_dirty_buildings citymanager wildkingdomsmanager 元对象 脏建筑 并行重建">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">元对象脏建筑并行重建</span><span class="en">Parallel Meta Dirty Buildings</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_meta_dirty_buildings</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行重建 <code>CityManager</code> 与 <code>WildKingdomsManager</code> 的脏建筑列表（只读并行扫描 + 主线程确定顺序提交），大人口存档实测 <code>check_dirty_meta_objects</code> 降耗 <strong>65%–71%</strong>。</span>
+            <span class="en">Parallelizes <code>CityManager</code> and <code>WildKingdomsManager</code> dirty building rebuilds with deterministic main-thread commit (-65% to -71% on <code>check_dirty_meta_objects</code>).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_cities 并行城市最小阈值 4 2 32">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">并行城市最小阈值</span><span class="en">Min Parallel Cities</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_cities</span>
+              <span class="badge slider"><span class="zh">默认：4（范围 2 ~ 32）</span><span class="en">Default: 4 (Range 2–32)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界城市数达到此阈值后才并行重建城市建筑列表，低于此值直接走原版主线程。</span>
+            <span class="en">Minimum city count before parallelizing <code>CityManager.updateDirtyBuildings</code>.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_meta_units_and_houses checkeventhouses prepareformetachecks 元对象 单位 住房 并行检查">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">元对象单位与住房并行检查</span><span class="en">Parallel Meta Units &amp; Houses</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_meta_units_and_houses</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行只读预解析 <code>MapBox.checkEventHouses</code>（住房引用检查，降耗 <strong>40%–42%</strong>）与 <code>ActorManager.prepareForMetaChecks</code>（单位分桶，降耗 <strong>54%–55%</strong>），主线程有序提交。</span>
+            <span class="en">Parallelizes read-only passes for <code>checkEventHouses</code> (-40% to -42%) and <code>prepareForMetaChecks</code> (-54% to -55%) with ordered main-thread commit.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_meta_actors 元对象并行最小人口阈值 1024 256 8192">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">元对象并行最小人口阈值</span><span class="en">Min Parallel Meta Actors</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_meta_actors</span>
+              <span class="badge slider"><span class="zh">默认：1024（范围 256 ~ 8192）</span><span class="en">Default: 1024 (Range 256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界总人口达到此值后才对住房引用和元对象单位分桶启用多线程扫描，小人口存档自动回退原版串行。</span>
+            <span class="en">Minimum actor count before enabling parallel scans for house references and meta unit preparation.</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="group-simzones">
+      <h2><span class="zh">3. 分组：SimZones（v0.3 空间索引无损加速 · 4 条 1:1 独立子路径）</span><span class="en">3. Group: SimZones (v0.3 Lossless Spatial Index · 4 Independent Sub-Paths)</span></h2>
+      <p class="zh">
+        以下 4 条子路径分别对应 <code>SimObjectsZones</code> 与 <code>IslandsCalculator</code> 的 4 个独立阶段，每条子路径拥有独立的 Harmony 冲突扫描、独立熔断器和 1:1 配置开关，严格保持原版 <code>0.1s</code> 触发频率与 100% 模拟等价。
+      </p>
+      <p class="en">
+        These 4 sub-paths optimize independent phases of <code>SimObjectsZones</code> and <code>IslandsCalculator</code>. Each has its own Harmony conflict scan, circuit breaker, and 1:1 config switch while keeping vanilla's exact <code>0.1s</code> cadence and 100% simulation equivalence.
+      </p>
+      <div class="option-list">
+        <div class="option-card" data-search="swb_enable_sim_zones_buildings checkbuildings sim_zones_buildings 空间索引 脏区块 建筑">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">空间索引脏区块建筑重建</span><span class="en">SimZones Dirty-Chunk Buildings</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_sim_zones_buildings</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">消除 <code>SimObjectsZones.checkBuildings</code> 每逢单区块变脏就全图遍历 2 万+建筑的算法冗余，改为精准遍历 <code>buildings_dirty</code> 区块内的 <code>zone.buildings_all</code>。大人口实测压降 <strong>85%–96%</strong>，小人口同样压降 <strong>~74%</strong>。</span>
+            <span class="en">Eliminates O(all_buildings) scans in <code>SimObjectsZones.checkBuildings</code> by traversing only dirty chunks' <code>zone.buildings_all</code>. Cuts <code>checkBuildings</code> by <strong>85%–96%</strong> on large worlds and <strong>~74%</strong> on small worlds.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_dirty_chunks 脏区块并行最小阈值 32 4 256">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">脏区块并行最小阈值</span><span class="en">Min Parallel Dirty Chunks</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_dirty_chunks</span>
+              <span class="badge slider"><span class="zh">默认：32（范围 4 ~ 256）</span><span class="en">Default: 32 (Range 4–256)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">当单次脏区块数达到此阈值（如全图加载、大规模灾变）时启用多线程并行重建；日常少量脏区块直接走零线程开销的主线程快路径。</span>
+            <span class="en">Parallelizes dirty-chunk building indexing only when at least this many chunks are dirty; routine frames use the zero-overhead main-thread dirty-chunk fast path.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_sim_zones_units checkunits sim_zones_units 空间索引 单位 分区 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">空间索引单位分区并行重建</span><span class="en">SimZones Partitioned Parallel Units</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_sim_zones_units</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">将 <code>SimObjectsZones.checkUnits</code> 按 <code>chunk.id</code> 模分区为互不重叠的工作集，多核无锁并行写入 <code>WorldTile._units</code> 与 <code>ChunkObjectContainer</code>（保持严格原版插入顺序），并在主线程提交占领（<code>updateConquest</code>）与敌对危险区（<code>isEnemy</code>）。大人口实测压降 <strong>71%–76%</strong>。</span>
+            <span class="en">Parallelizes <code>SimObjectsZones.checkUnits</code> via lock-free chunk-modulo partitioning into disjoint worker sets (preserving exact vanilla insertion order), committing conquest and <code>isEnemy</code> danger-zone checks on the main thread (-71% to -76%).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_sim_units 空间索引并行最小人口阈值 1024 256 8192">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">空间索引并行最小人口阈值</span><span class="en">Min Parallel SimZones Units</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_sim_units</span>
+              <span class="badge slider"><span class="zh">默认：1024（范围 256 ~ 8192）</span><span class="en">Default: 1024 (Range 256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界总人口达到此值后才对 <code>sim_zones_units</code> 与 <code>sim_zones_islands</code> 启用多线程并行，低于此值自动回退原版串行路径。</span>
+            <span class="en">Minimum world actor count before enabling parallel execution for <code>sim_zones_units</code> and <code>sim_zones_islands</code>.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_sim_zones_clear cleartileunits clearchunkobjects sim_zones_clear 清理 格子 区块 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">空间索引格子/区块并行清理</span><span class="en">SimZones Parallel Tile &amp; Chunk Clear</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_sim_zones_clear</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行执行 <code>SimObjectsZones.clearTileUnits</code> 与 <code>clearChunkObjects</code> 中的完全独立容器清理，充分利用多核内存级并行度。大人口实测 <code>clear_tiles</code> 降耗 <strong>71%–76%</strong>，<code>clear_chunks</code> 降耗 <strong>55%–74%</strong>。</span>
+            <span class="en">Parallelizes independent tile and chunk container resets in <code>clearTileUnits</code> (-71% to -76%) and <code>clearChunkObjects</code> (-55% to -74%).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_clear_tiles 并行清理最小格子阈值 1024 256 8192">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">并行清理最小格子阈值</span><span class="en">Min Parallel Clear Tiles</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_clear_tiles</span>
+              <span class="badge slider"><span class="zh">默认：1024（范围 256 ~ 8192）</span><span class="en">Default: 1024 (Range 256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">待清理格子数达到此阈值后才并行执行 <code>clearTileUnits</code> 与 <code>clearChunkObjects</code>，防止小地图线程调度反噬。</span>
+            <span class="en">Minimum tiles-to-clear count before parallelizing <code>clearTileUnits</code> and <code>clearChunkObjects</code>.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_sim_zones_islands islandscalculator recalcactors sim_zones_islands 岛屿 单位 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">空间索引岛屿单位并行重算</span><span class="en">SimZones Parallel Island Actors</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_sim_zones_islands</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行预解析 <code>IslandsCalculator.recalcActors</code> 中的 <code>actor → current_tile → region → island</code> 三级指针跳转，主线程严格按原版顺序写入 <code>TileIsland.actors</code>。大人口实测降耗 <strong>42%–54%</strong>。</span>
+            <span class="en">Parallelizes the 3-hop pointer chase (<code>actor → current_tile → region → island</code>) in <code>IslandsCalculator.recalcActors</code> and commits <code>island.actors</code> in exact vanilla order (-42% to -54%).</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="compat">
+      <h2><span class="zh">冲突自动降级与 F10 状态徽章</span><span class="en">Automatic Conflict Degradation &amp; Status Badges</span></h2>
+      <table>
+        <thead>
+          <tr>
+            <th><span class="zh">状态徽章</span><span class="en">Status</span></th>
+            <th><span class="zh">含义与模组行为</span><span class="en">Meaning &amp; Behavior</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge on">Active</span></td>
+            <td><span class="zh">正常运行中：无第三方 Mod 冲突，且运行期零异常。</span><span class="en">Running normally with zero detected conflicts and zero runtime trips.</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge slider">DisabledByUser</span></td>
+            <td><span class="zh">你已在 NML 配置面板或 F10 面板中手动关闭了该子路径。</span><span class="en">Manually turned off by you in the NML config panel or F10 window.</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge off">DegradedByConflict</span></td>
+            <td><span class="zh">启动期 <code>HarmonyGuard</code> 检测到其他 Mod 对该子路径的目标或伴随方法打了补丁，已自动将该子路径原子降级为原版逻辑（<code>patches=0</code>），其余未冲突子路径继续保持 <code>Active</code> 加速。</span><span class="en"><code>HarmonyGuard</code> detected an external patch on this subpath's target or companion methods and atomically degraded ONLY this subpath to vanilla (<code>patches=0</code>), leaving all non-conflicting subpaths <code>Active</code>.</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge danger">TrippedByException</span></td>
+            <td><span class="zh">运行期捕获到异常，<code>FeatureCircuitBreaker</code> 已立即将该子路径熔断并回退原版主线程执行，保护存档安全。可在 F10 报告中查看 <code>LastError</code>。</span><span class="en">A runtime exception triggered <code>FeatureCircuitBreaker</code>, falling back immediately to vanilla main-thread execution to protect your save. Check <code>LastError</code> in the F10 report.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="presets">
+      <h2><span class="zh">常见场景推荐预设</span><span class="en">Recommended Presets</span></h2>
+      <table>
+        <thead>
+          <tr>
+            <th><span class="zh">使用场景</span><span class="en">Scenario</span></th>
+            <th><span class="zh">推荐配置</span><span class="en">Suggested Setup</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><span class="zh">默认均衡（推荐）</span><span class="en">Default Balanced (Recommended)</span></strong></td>
+            <td><span class="zh">直接沿用全部默认值即可（仅 <code>swb_enable_chunk_batches</code> 默认关闭，其余全部开启且自带小人口防负优化阈值）。</span><span class="en">Keep all defaults (everything enabled except <code>swb_enable_chunk_batches</code>, with small-population thresholds active).</span></td>
+          </tr>
+          <tr>
+            <td><strong><span class="zh">大型整合包（多玩法 Mod）</span><span class="en">Heavy Modpack</span></strong></td>
+            <td><span class="zh">默认即可自动冲突降级；若遇到非 Harmony 方式修改空间索引的特殊 Mod，可在 <code>SimZones</code> 组中按需单独关闭对应子路径。</span><span class="en">Defaults auto-degrade conflicting subpaths safely; if a mod mutates spatial structures outside Harmony, toggle off only the specific <code>SimZones</code> subpath.</span></td>
+          </tr>
+          <tr>
+            <td><strong><span class="zh">边玩边直播 / 录屏</span><span class="en">Streaming / Recording</span></strong></td>
+            <td><span class="zh">将 <code>swb_max_parallel_threads</code> 设为逻辑核数的 50%–75%（如 12 核设为 <code>6–8</code>），避免并行帧抢占推流编码器 CPU。</span><span class="en">Set <code>swb_max_parallel_threads</code> to 50%–75% of your logical cores (e.g., <code>6–8</code> on a 12-thread CPU) to reserve headroom for encoding.</span></td>
+          </tr>
+          <tr>
+            <td><strong><span class="zh">纯诊断排障</span><span class="en">Diagnostics-Only</span></strong></td>
+            <td><span class="zh">关闭全部加速开关，仅按 <code>F10</code> 查看实时热点 Top-N 并复制报告定位卡顿来源。</span><span class="en">Disable all optimization toggles and press <code>F10</code> to inspect live Top-N hotspots and copy diagnostic reports.</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <span class="zh">SmoothWorldBox v0.3 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
+      <span class="en">SmoothWorldBox v0.3 · MIT License · Offline local documentation bundled with the mod</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var body = document.body;
+      var langBtn = document.getElementById('langToggle');
+      var filterInput = document.getElementById('filterInput');
+      var cards = document.querySelectorAll('.option-card');
+
+      langBtn.addEventListener('click', function () {
+        if (body.classList.contains('lang-zh')) {
+          body.classList.remove('lang-zh');
+          body.classList.add('lang-en');
+          document.documentElement.lang = 'en';
+        } else {
+          body.classList.remove('lang-en');
+          body.classList.add('lang-zh');
+          document.documentElement.lang = 'zh-CN';
+        }
+      });
+
+      filterInput.addEventListener('input', function () {
+        var q = filterInput.value.trim().toLowerCase();
+        for (var i = 0; i < cards.length; i++) {
+          var c = cards[i];
+          if (!q) {
+            c.classList.remove('hidden-by-filter');
+            continue;
+          }
+          var hay = (c.getAttribute('data-search') || '') + ' ' + c.textContent;
+          if (hay.toLowerCase().indexOf(q) !== -1) {
+            c.classList.remove('hidden-by-filter');
+          } else {
+            c.classList.add('hidden-by-filter');
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

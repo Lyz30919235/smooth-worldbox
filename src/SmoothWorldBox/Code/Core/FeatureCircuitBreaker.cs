@@ -31,6 +31,10 @@ namespace SmoothWorldBox.Core
         public const string KeyRegionPathCache = "region_path_cache";
         public const string KeyMetaDirtyBuildings = "meta_dirty_buildings";
         public const string KeyMetaUnitsAndHouses = "meta_units_and_houses";
+        public const string KeySimZonesBuildings = "sim_zones_buildings";
+        public const string KeySimZonesUnits = "sim_zones_units";
+        public const string KeySimZonesClear = "sim_zones_clear";
+        public const string KeySimZonesIslands = "sim_zones_islands";
 
         private static readonly object SyncLock = new object();
         private static readonly Dictionary<string, FeatureRecord> Records = new Dictionary<string, FeatureRecord>();

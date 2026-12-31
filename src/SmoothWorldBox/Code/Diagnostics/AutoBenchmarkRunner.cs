@@ -46,6 +46,14 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _metaDirtyBuildingsOverride;
         private static bool _hasMetaUnitsAndHousesOverride;
         private static bool _metaUnitsAndHousesOverride;
+        private static bool _hasSimZonesBuildingsOverride;
+        private static bool _simZonesBuildingsOverride;
+        private static bool _hasSimZonesUnitsOverride;
+        private static bool _simZonesUnitsOverride;
+        private static bool _hasSimZonesClearOverride;
+        private static bool _simZonesClearOverride;
+        private static bool _hasSimZonesIslandsOverride;
+        private static bool _simZonesIslandsOverride;
         private static bool _quitAfter = true;
 
         private static readonly StringBuilder MultiRoundLog = new StringBuilder(2048);
@@ -59,6 +67,10 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _origRegionPathCache;
         private static bool _origMetaDirtyBuildings;
         private static bool _origMetaUnitsAndHouses;
+        private static bool _origSimZonesBuildings;
+        private static bool _origSimZonesUnits;
+        private static bool _origSimZonesClear;
+        private static bool _origSimZonesIslands;
 
         public static bool IsActive =>
             _state != AutoState.Inactive && _state != AutoState.Done;
@@ -77,6 +89,10 @@ namespace SmoothWorldBox.Diagnostics
             _hasRegionPathCacheOverride = false;
             _hasMetaDirtyBuildingsOverride = false;
             _hasMetaUnitsAndHousesOverride = false;
+            _hasSimZonesBuildingsOverride = false;
+            _hasSimZonesUnitsOverride = false;
+            _hasSimZonesClearOverride = false;
+            _hasSimZonesIslandsOverride = false;
             _autosavesDisabled = false;
             _savedUserSettings = false;
             MultiRoundLog.Clear();
@@ -193,6 +209,10 @@ namespace SmoothWorldBox.Diagnostics
                             _origRegionPathCache = ModSettings.EnableRegionPathCache;
                             _origMetaDirtyBuildings = ModSettings.EnableMetaDirtyBuildings;
                             _origMetaUnitsAndHouses = ModSettings.EnableMetaUnitsAndHouses;
+                            _origSimZonesBuildings = ModSettings.EnableSimZonesBuildings;
+                            _origSimZonesUnits = ModSettings.EnableSimZonesUnits;
+                            _origSimZonesClear = ModSettings.EnableSimZonesClear;
+                            _origSimZonesIslands = ModSettings.EnableSimZonesIslands;
                             _savedUserSettings = true;
                         }
                         if (_hasAdaptiveParallelOverride)
@@ -205,6 +225,14 @@ namespace SmoothWorldBox.Diagnostics
                             ModSettings.EnableMetaDirtyBuildings = _metaDirtyBuildingsOverride;
                         if (_hasMetaUnitsAndHousesOverride)
                             ModSettings.EnableMetaUnitsAndHouses = _metaUnitsAndHousesOverride;
+                        if (_hasSimZonesBuildingsOverride)
+                            ModSettings.EnableSimZonesBuildings = _simZonesBuildingsOverride;
+                        if (_hasSimZonesUnitsOverride)
+                            ModSettings.EnableSimZonesUnits = _simZonesUnitsOverride;
+                        if (_hasSimZonesClearOverride)
+                            ModSettings.EnableSimZonesClear = _simZonesClearOverride;
+                        if (_hasSimZonesIslandsOverride)
+                            ModSettings.EnableSimZonesIslands = _simZonesIslandsOverride;
                         SmoothWorldBoxMod.SyncPilotStates();
 
                         ApplyWorldSpeed(_speed);
@@ -271,6 +299,10 @@ namespace SmoothWorldBox.Diagnostics
                 ModSettings.EnableRegionPathCache = _origRegionPathCache;
                 ModSettings.EnableMetaDirtyBuildings = _origMetaDirtyBuildings;
                 ModSettings.EnableMetaUnitsAndHouses = _origMetaUnitsAndHouses;
+                ModSettings.EnableSimZonesBuildings = _origSimZonesBuildings;
+                ModSettings.EnableSimZonesUnits = _origSimZonesUnits;
+                ModSettings.EnableSimZonesClear = _origSimZonesClear;
+                ModSettings.EnableSimZonesIslands = _origSimZonesIslands;
                 _savedUserSettings = false;
                 SmoothWorldBoxMod.SyncPilotStates();
             }
@@ -305,7 +337,7 @@ namespace SmoothWorldBox.Diagnostics
                 {
                     sb.AppendLine($"Experiment: {_experimentLabel}");
                 }
-                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}");
+                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}");
                 if (MultiRoundLog.Length > 0)
                 {
                     sb.AppendLine("=== Multi-Round A/B/A Results ===");
@@ -404,6 +436,26 @@ namespace SmoothWorldBox.Diagnostics
             {
                 _hasMetaUnitsAndHousesOverride = true;
                 _metaUnitsAndHousesOverride = muh;
+            }
+            if (TryReadBool(json, "enableSimZonesBuildings", out bool szb))
+            {
+                _hasSimZonesBuildingsOverride = true;
+                _simZonesBuildingsOverride = szb;
+            }
+            if (TryReadBool(json, "enableSimZonesUnits", out bool szu))
+            {
+                _hasSimZonesUnitsOverride = true;
+                _simZonesUnitsOverride = szu;
+            }
+            if (TryReadBool(json, "enableSimZonesClear", out bool szc))
+            {
+                _hasSimZonesClearOverride = true;
+                _simZonesClearOverride = szc;
+            }
+            if (TryReadBool(json, "enableSimZonesIslands", out bool szi))
+            {
+                _hasSimZonesIslandsOverride = true;
+                _simZonesIslandsOverride = szi;
             }
             if (TryReadBool(json, "quitAfter", out bool qa))
                 _quitAfter = qa;

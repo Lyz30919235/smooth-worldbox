@@ -241,7 +241,7 @@ namespace SmoothWorldBox.Diagnostics
         public static string BuildReportText()
         {
             StringBuilder sb = new StringBuilder(4096);
-            sb.AppendLine("=== SmoothWorldBox v0.2 Diagnostic Report ===");
+            sb.AppendLine("=== SmoothWorldBox v0.3 Diagnostic Report ===");
             sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
             sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
@@ -266,6 +266,10 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"RegionPathCache: hits={Interlocked.Read(ref RegionCacheHits)}, misses={Interlocked.Read(ref RegionCacheMisses)}, evictions={Interlocked.Read(ref RegionCacheEvictions)}");
             sb.AppendLine($"MetaDirtyBuildings: cityPar={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityParallelRuns)} (last={MetaDirtyBuildingsParallel.LastCityWallMs:F3}ms, fixes={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityDeferredKingdomFixes)}, fb={Interlocked.Read(ref MetaDirtyBuildingsParallel.CitySerialFallbacks)}), wildPar={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildParallelRuns)} (last={MetaDirtyBuildingsParallel.LastWildWallMs:F3}ms, fb={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildSerialFallbacks)})");
             sb.AppendLine($"MetaUnitsAndHouses: housesPar={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesParallelRuns)} (last={MetaUnitsAndHousesParallel.LastHousesWallMs:F3}ms, fb={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesSerialFallbacks)}), prepPar={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepParallelRuns)} (last={MetaUnitsAndHousesParallel.LastPrepWallMs:F3}ms, fb={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepSerialFallbacks)})");
+            sb.AppendLine($"SimZonesBuildings: fast={Interlocked.Read(ref SimZonesBuildingsPilot.DirtyChunkFastRuns)}, par={Interlocked.Read(ref SimZonesBuildingsPilot.ParallelRuns)} (last={SimZonesBuildingsPilot.LastWallMs:F3}ms, dirtyChunks={SimZonesBuildingsPilot.LastDirtyChunks}, bld={SimZonesBuildingsPilot.LastProcessedBuildings})");
+            sb.AppendLine($"SimZonesUnits: par={Interlocked.Read(ref SimZonesUnitsPilot.ParallelRuns)} (last={SimZonesUnitsPilot.LastWallMs:F3}ms, units={SimZonesUnitsPilot.LastUnitsProcessed}, fb={Interlocked.Read(ref SimZonesUnitsPilot.SerialFallbacks)})");
+            sb.AppendLine($"SimZonesClear: tilesPar={Interlocked.Read(ref SimZonesClearPilot.TileParallelRuns)} (last={SimZonesClearPilot.LastTileClearMs:F3}ms, fb={Interlocked.Read(ref SimZonesClearPilot.TileSerialFallbacks)}), chunksPar={Interlocked.Read(ref SimZonesClearPilot.ChunkParallelRuns)} (last={SimZonesClearPilot.LastChunkClearMs:F3}ms, fb={Interlocked.Read(ref SimZonesClearPilot.ChunkSerialFallbacks)})");
+            sb.AppendLine($"SimZonesIslands: par={Interlocked.Read(ref SimZonesIslandsPilot.ParallelRuns)} (last={SimZonesIslandsPilot.LastWallMs:F3}ms, fb={Interlocked.Read(ref SimZonesIslandsPilot.SerialFallbacks)})");
 
             sb.AppendLine("--- Features & Conflict Status ---");
             FeatureRecord[] features = FeatureCircuitBreaker.GetSnapshot();
@@ -276,6 +280,7 @@ namespace SmoothWorldBox.Diagnostics
             }
 
             AppendTopSection(sb, "game_total", 15);
+            AppendTopSection(sb, "sim_zones", 15);
             AppendTopSection(sb, "actors", 25);
             AppendTopSection(sb, "buildings", 10);
             AppendTopSection(sb, "chunks", 10);
@@ -305,6 +310,7 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"=== {header} ===");
             sb.AppendLine($"Actors={GetActorCount()}, Buildings={GetBuildingCount()}");
             AppendTopSection(sb, "game_total", 15);
+            AppendTopSection(sb, "sim_zones", 15);
             AppendTopSection(sb, "actors", 25);
             AppendTopSection(sb, "buildings", 10);
             AppendTopSection(sb, "chunks", 10);

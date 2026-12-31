@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Threading;
 using SmoothWorldBox.Core;
 using SmoothWorldBox.Pilots;
+using SmoothWorldBox.UI;
 using UnityEngine;
 
 namespace SmoothWorldBox.Diagnostics
 {
     public static class DiagnosticWindow
     {
-        private static readonly string[] BenchGroups = { "actors", "game_total", "buildings", "chunks" };
+        private static readonly string[] BenchGroups = { "actors", "game_total", "sim_zones", "buildings", "chunks" };
 
         private static bool _visible;
         private static Rect _windowRect = new Rect(24f, 64f, 540f, 440f);
@@ -61,8 +62,8 @@ namespace SmoothWorldBox.Diagnostics
 
             bool zh = ModSettings.UseChineseUI;
             string title = zh
-                ? "SmoothWorldBox v0.2 白箱诊断 (F10 关闭)"
-                : "SmoothWorldBox v0.2 Diagnostics (F10 Close)";
+                ? "SmoothWorldBox v0.3 白箱诊断 (F10 关闭)"
+                : "SmoothWorldBox v0.3 Diagnostics (F10 Close)";
             _windowRect = GUI.Window(91042, _windowRect, DrawWindowContents, title);
         }
 
@@ -113,6 +114,12 @@ namespace SmoothWorldBox.Diagnostics
                 _statusBanner = zh ? "已复制到剪贴板。" : "Report copied to clipboard.";
                 _statusBannerTimer = 3f;
             }
+            if (GUILayout.Button(zh ? "打开使用说明" : "User Guide", GUILayout.Width(108f)))
+            {
+                GuideLauncher.OpenUserGuide(out string msgZh, out string msgEn);
+                _statusBanner = zh ? msgZh : msgEn;
+                _statusBannerTimer = 4f;
+            }
             if (GUILayout.Button(zh ? "关闭 (F10)" : "Close (F10)", GUILayout.Width(96f)))
             {
                 Toggle();
@@ -151,6 +158,10 @@ namespace SmoothWorldBox.Diagnostics
             GUILayout.Label($"[region_path_cache] hits={Interlocked.Read(ref PerfCollector.RegionCacheHits)} | misses={Interlocked.Read(ref PerfCollector.RegionCacheMisses)} | evictions={Interlocked.Read(ref PerfCollector.RegionCacheEvictions)}");
             GUILayout.Label($"[meta_dirty_buildings] city={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityParallelRuns)} ({MetaDirtyBuildingsParallel.LastCityWallMs:F3}ms) | wild={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildParallelRuns)} ({MetaDirtyBuildingsParallel.LastWildWallMs:F3}ms)");
             GUILayout.Label($"[meta_units_houses] houses={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesParallelRuns)} ({MetaUnitsAndHousesParallel.LastHousesWallMs:F3}ms) | prep={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepParallelRuns)} ({MetaUnitsAndHousesParallel.LastPrepWallMs:F3}ms)");
+            GUILayout.Label($"[sim_zones_buildings] fast={Interlocked.Read(ref SimZonesBuildingsPilot.DirtyChunkFastRuns)} | par={Interlocked.Read(ref SimZonesBuildingsPilot.ParallelRuns)} ({SimZonesBuildingsPilot.LastWallMs:F3}ms, dirty={SimZonesBuildingsPilot.LastDirtyChunks}, bld={SimZonesBuildingsPilot.LastProcessedBuildings})");
+            GUILayout.Label($"[sim_zones_units] par={Interlocked.Read(ref SimZonesUnitsPilot.ParallelRuns)} ({SimZonesUnitsPilot.LastWallMs:F3}ms, units={SimZonesUnitsPilot.LastUnitsProcessed}, fb={Interlocked.Read(ref SimZonesUnitsPilot.SerialFallbacks)})");
+            GUILayout.Label($"[sim_zones_clear] tiles={Interlocked.Read(ref SimZonesClearPilot.TileParallelRuns)} ({SimZonesClearPilot.LastTileClearMs:F3}ms) | chunks={Interlocked.Read(ref SimZonesClearPilot.ChunkParallelRuns)} ({SimZonesClearPilot.LastChunkClearMs:F3}ms)");
+            GUILayout.Label($"[sim_zones_islands] par={Interlocked.Read(ref SimZonesIslandsPilot.ParallelRuns)} ({SimZonesIslandsPilot.LastWallMs:F3}ms, fb={Interlocked.Read(ref SimZonesIslandsPilot.SerialFallbacks)})");
         }
 
         private static void DrawHotspotsTab(bool zh)
@@ -239,6 +250,34 @@ namespace SmoothWorldBox.Diagnostics
                 zh ? "启用元对象单位与住房并行检查" : "Enable Parallel Meta Units & Houses Checks");
             GUILayout.Label($"{(zh ? "并行最小人口阈值" : "Min Parallel Meta Actors")}: {ModSettings.MinParallelMetaActors}");
             ModSettings.MinParallelMetaActors = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelMetaActors, 256f, 8192f));
+
+            GUILayout.Space(6f);
+            GUILayout.Label(zh ? "--- 空间索引子路径 (SimZones 1:1 开关) ---" : "--- SimZones Sub-Paths (1:1 Toggles) ---");
+
+            ModSettings.EnableSimZonesBuildings = GUILayout.Toggle(
+                ModSettings.EnableSimZonesBuildings,
+                zh ? "空间索引脏区块建筑重建 (sim_zones_buildings)" : "SimZones Dirty-Chunk Buildings (sim_zones_buildings)");
+            GUILayout.Label($"{(zh ? "脏区块并行最小阈值" : "Min Parallel Dirty Chunks")}: {ModSettings.MinParallelDirtyChunks}");
+            ModSettings.MinParallelDirtyChunks = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelDirtyChunks, 4f, 256f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableSimZonesUnits = GUILayout.Toggle(
+                ModSettings.EnableSimZonesUnits,
+                zh ? "空间索引单位分区并行重建 (sim_zones_units)" : "SimZones Partitioned Parallel Units (sim_zones_units)");
+            GUILayout.Label($"{(zh ? "空间索引并行最小人口阈值" : "Min Parallel SimZones Units")}: {ModSettings.MinParallelSimUnits}");
+            ModSettings.MinParallelSimUnits = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelSimUnits, 256f, 8192f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableSimZonesClear = GUILayout.Toggle(
+                ModSettings.EnableSimZonesClear,
+                zh ? "空间索引格子/区块并行清理 (sim_zones_clear)" : "SimZones Parallel Tile & Chunk Clear (sim_zones_clear)");
+            GUILayout.Label($"{(zh ? "并行清理最小格子阈值" : "Min Parallel Clear Tiles")}: {ModSettings.MinParallelClearTiles}");
+            ModSettings.MinParallelClearTiles = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelClearTiles, 256f, 8192f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableSimZonesIslands = GUILayout.Toggle(
+                ModSettings.EnableSimZonesIslands,
+                zh ? "空间索引岛屿单位并行重算 (sim_zones_islands)" : "SimZones Parallel Island Actors (sim_zones_islands)");
         }
 
         private static void DrawBenchmarkTab(bool zh)
