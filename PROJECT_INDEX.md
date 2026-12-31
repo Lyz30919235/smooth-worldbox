@@ -1,0 +1,21 @@
+# PROJECT_INDEX.md — 项目定位与条件路由
+
+## 项目定位
+
+面向 Steam 最新 **WorldBox 0.51.x + NeoModLoader** 的多核与性能优化模组。当前处于**竞品调研、原版并行管线摸底、创新性定位与上下文建档阶段**（尚未进入 C# 模组代码实现与实机压测）。
+
+> **说明**：本索引是**条件路由，不是必读清单**。请仅按当前任务需要读取对应文件及具体章节。
+
+## 任务 → 文件路由
+
+| 当前任务 / 关注点 | 目标入口 | 读取说明 |
+| :--- | :--- | :--- |
+| 接手项目、确认读写规范、交付检查或 Git 规则 | [AGENTS.md](AGENTS.md) | 长期规则权威来源 |
+| 了解项目用途、当前阶段与入门入口 | [README.md](README.md) | 概览与使用入口 |
+| 查看当前目标、进展、阻塞与下一步 | [docs/context/NOW.md](docs/context/NOW.md) | 接续任务时读 |
+| 定位目录结构、游戏/NML 版本、参考文件与部署映射 | [docs/context/MAP.md](docs/context/MAP.md) | 定位修改或运行对象时读 |
+| 执行参考文件同步、Git 提交检查或（后续）编译测试 | [docs/context/RUNBOOK.md](docs/context/RUNBOOK.md) | 执行对应操作前读；注意区分已执行与未执行命令 |
+| 查看已确认决策与待用户确认的建议 | [docs/context/DECISIONS.md](docs/context/DECISIONS.md) | 涉及技术路线或命名/范围选择时读 |
+| 排查 Unity 线程红线、原版并行冲突、Mod 兼容性与验证缺口 | [docs/context/RISKS.md](docs/context/RISKS.md) | 涉及并行改造、补丁注入或发布时读 |
+| 查阅竞品拆解、原版 `Assembly-CSharp.dll` 并行符号证据与创新性评估 | [docs/research/IDEA_AND_INNOVATION.md](docs/research/IDEA_AND_INNOVATION.md) | 讨论方案设计、差异化与验证指标时读 |
+| 追溯已归档的历史过程或旧快照 | [docs/context/history/README.md](docs/context/history/README.md) | 需要追溯时先检索索引再按需读取 |

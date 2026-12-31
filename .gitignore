@@ -1,0 +1,33 @@
+# Local proprietary game and mod loader reference binaries (NEVER commit)
+game_refs/
+
+# .NET / C# / Unity build artifacts
+bin/
+obj/
+*.dll
+*.pdb
+*.exe
+*.mdb
+*.so
+*.dylib
+*.nupkg
+*.snupkg
+*.zip
+*.7z
+*.tar.gz
+
+# IDE & OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.cache
+.DS_Store
+Thumbs.db
+
+# Runtime logs & local scratch
+Logs/
+*.log
+tmp/
+scratch/
