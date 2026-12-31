@@ -87,23 +87,44 @@ namespace SmoothWorldBox.Pilots
         public static void RegisterPatches(HarmonyGuard guard)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            const BindingFlags hierarchyFlags = flags | BindingFlags.FlattenHierarchy;
 
             MethodInfo cityUpdate = typeof(CityManager).GetMethod("updateDirtyBuildings", flags, null, Type.EmptyTypes, null);
             MethodInfo wildUpdate = typeof(WildKingdomsManager).GetMethod("updateDirtyBuildings", flags, null, Type.EmptyTypes, null);
 
+            MethodInfo cityClearAll = typeof(CityManager).GetMethod("clearAllBuildingLists", flags, null, Type.EmptyTypes, null);
             MethodInfo cityListBuilding = typeof(City).GetMethod("listBuilding", flags, null, new[] { typeof(Building) }, null);
             MethodInfo cityClearList = typeof(City).GetMethod("clearBuildingList", flags, null, Type.EmptyTypes, null);
+            MethodInfo citySetDictType = typeof(City).GetMethod("setBuildingDictType", flags, null, new[] { typeof(Building) }, null);
+            MethodInfo citySetDictId = typeof(City).GetMethod("setBuildingDictID", flags, null, new[] { typeof(Building) }, null);
             MethodInfo buildingSetKingdomCiv = typeof(Building).GetMethod("setKingdomCiv", flags, null, new[] { typeof(Kingdom) }, null);
+            MethodInfo buildingSetKingdom = typeof(Building).GetMethod("setKingdom", flags, null, new[] { typeof(Kingdom) }, null);
+            MethodInfo buildingIsUsable = typeof(Building).GetMethod("isUsable", flags, null, Type.EmptyTypes, null);
+            MethodInfo buildingIsAlive = typeof(Building).GetMethod("isAlive", hierarchyFlags, null, Type.EmptyTypes, null);
             MethodInfo kingdomListBuilding = typeof(Kingdom).GetMethod("listBuilding", flags, null, new[] { typeof(Building) }, null);
             MethodInfo kingdomClearList = typeof(Kingdom).GetMethod("clearBuildingList", flags, null, Type.EmptyTypes, null);
 
             if (guard.HasAnyExternalPatches(
                 FeatureCircuitBreaker.KeyMetaDirtyBuildings,
+                cityClearAll,
                 cityListBuilding,
                 cityClearList,
+                citySetDictType,
+                citySetDictId,
                 buildingSetKingdomCiv,
+                buildingSetKingdom,
+                buildingIsUsable,
+                buildingIsAlive,
                 kingdomListBuilding,
                 kingdomClearList))
+            {
+                return;
+            }
+
+            if (!guard.CanPatchTargetsSafely(
+                FeatureCircuitBreaker.KeyMetaDirtyBuildings,
+                cityUpdate,
+                wildUpdate))
             {
                 return;
             }
@@ -179,6 +200,10 @@ namespace SmoothWorldBox.Pilots
                     city.clearBuildingList();
                     Kingdom kingdom = city.kingdom;
                     List<TileZone> zones = city.zones;
+                    if (zones == null)
+                    {
+                        return;
+                    }
                     int zoneCount = zones.Count;
 
                     for (int z = 0; z < zoneCount; z++)
@@ -197,7 +222,7 @@ namespace SmoothWorldBox.Pilots
 
                         foreach (Building item in buildingsAll)
                         {
-                            if (item != null && item.asset.city_building && item.isUsable())
+                            if (item != null && item.asset != null && item.asset.city_building && item.isUsable())
                             {
                                 if (item.kingdom != kingdom || !item.hasKingdom())
                                 {
@@ -261,15 +286,12 @@ namespace SmoothWorldBox.Pilots
             try
             {
                 BuildingManager bm = World.world.buildings;
-                int totalBuildings = bm.Count;
+                // Use getSimpleList() (backed directly by _container._hashSet) so iteration count
+                // matches vanilla foreach(Building in World.world.buildings) exactly and never reads
+                // stale trailing slots if dict.Count diverges from _container._hashSet.Count.
+                List<Building> buildingsList = bm.getSimpleList();
+                int totalBuildings = buildingsList != null ? buildingsList.Count : 0;
                 if (totalBuildings < WildBatchSize)
-                {
-                    Interlocked.Increment(ref WildSerialFallbacks);
-                    return true;
-                }
-
-                Building[] arr = bm.getSimpleArray();
-                if (arr == null || arr.Length < totalBuildings)
                 {
                     Interlocked.Increment(ref WildSerialFallbacks);
                     return true;
@@ -300,7 +322,7 @@ namespace SmoothWorldBox.Pilots
 
                     for (int i = beg; i < end; i++)
                     {
-                        Building b = arr[i];
+                        Building b = buildingsList[i];
                         if (b == null || !b.isAlive())
                         {
                             continue;

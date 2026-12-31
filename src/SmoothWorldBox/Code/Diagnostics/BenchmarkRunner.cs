@@ -122,6 +122,7 @@ namespace SmoothWorldBox.Diagnostics
 
             ModSettings.BenchmarkOverrideActive = false;
             ModSettings.BenchmarkPilotsEnabled = false;
+            SmoothWorldBoxMod.SyncPilotStates();
             if (_benchAcquired)
             {
                 PerfCollector.ReleaseBench();
@@ -215,12 +216,14 @@ namespace SmoothWorldBox.Diagnostics
             bool isB = next == BenchmarkPhase.BWarmup || next == BenchmarkPhase.BMeasure;
             ModSettings.BenchmarkOverrideActive = true;
             ModSettings.BenchmarkPilotsEnabled = isB;
+            SmoothWorldBoxMod.SyncPilotStates();
         }
 
         private static void CompleteBenchmark()
         {
             ModSettings.BenchmarkOverrideActive = false;
             ModSettings.BenchmarkPilotsEnabled = false;
+            SmoothWorldBoxMod.SyncPilotStates();
             if (_benchAcquired)
             {
                 PerfCollector.ReleaseBench();

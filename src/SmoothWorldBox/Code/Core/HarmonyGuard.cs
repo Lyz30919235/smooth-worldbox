@@ -49,7 +49,10 @@ namespace SmoothWorldBox.Core
                 MethodBase method = companionMethods[i];
                 if (method == null)
                 {
-                    continue;
+                    FeatureCircuitBreaker.Trip(
+                        featureKey,
+                        new MissingMethodException($"Companion method #{i} was null during Harmony conflict scan."));
+                    return true;
                 }
 
                 InspectConflicts(method, out List<string> blocking, out List<string> postfixes);
@@ -70,6 +73,42 @@ namespace SmoothWorldBox.Core
             }
 
             return false;
+        }
+
+        public bool CanPatchTargetsSafely(string featureKey, params MethodBase[] targets)
+        {
+            if (targets == null || targets.Length == 0)
+            {
+                return false;
+            }
+
+            List<string> conflicts = new List<string>();
+            for (int i = 0; i < targets.Length; i++)
+            {
+                MethodBase target = targets[i];
+                if (target == null)
+                {
+                    FeatureCircuitBreaker.Trip(
+                        featureKey,
+                        new MissingMethodException($"Target method #{i} was null during pre-flight conflict scan."));
+                    return false;
+                }
+
+                InspectConflicts(target, out List<string> blockingOwners, out _);
+                if (blockingOwners.Count > 0)
+                {
+                    string methodLabel = $"{target.DeclaringType?.FullName}.{target.Name}";
+                    conflicts.Add($"{methodLabel} <- {string.Join(", ", blockingOwners)}");
+                }
+            }
+
+            if (conflicts.Count > 0)
+            {
+                FeatureCircuitBreaker.MarkConflict(featureKey, string.Join("; ", conflicts));
+                return false;
+            }
+
+            return true;
         }
 
         public bool TryPatchSafely(

@@ -159,36 +159,39 @@
 1. **`MapBox.checkDirtyMetaObjects()`（`2.495 ms`）**：
    - 串行调用 `kingdoms_wild.beginChecksBuildings()`、`kingdoms.beginChecksBuildings()`、`cities.beginChecksBuildings()` 等 10 个检查项，其中 `Religion/Culture/Language` 仅遍历少量国家/城市，绝大多数开销集中在两个全量建筑重建：
    - **`CityManager.updateDirtyBuildings()`**：`setDirtyBuildings(City pCity)` 接受单个 `pCity` 参数却直接忽略，只设全局 `_dirty_buildings = true`；任意城市有建筑变更时，串行清空所有城市建筑列表并遍历全部城市的所有 `TileZone.buildings_all` 调用 `setKingdomCiv` + `listBuilding`。但每个 `City` 拥有互不相交的 `zones` 与完全独立的 `buildings / buildings_dict_type / buildings_dict_id / stockpiles / storages / _cached_book_ids`，99.9%+ 建筑 `item.kingdom == kingdom` 无需修改，极少数跨国建筑可延后到主线程统一 `setKingdomCiv`。
-   - **`WildKingdomsManager.updateDirtyBuildings()`**：任意野生建筑（树木/灌木/矿石等）增删或状态变化即触发，原版通过 `foreach (Building b in World.world.buildings)` 经装箱 `IEnumerator<Building>` 串行扫描全部 `24,252` 栋建筑并写入少数野生王国列表。改用 `getSimpleArray()` + 分片 `Parallel.For`（配合单槽 last-kingdom 指针缓存零分配分桶）+ 主线程按分片顺序 `AddRange` 合并，语义与顺序完全等价。
+   - **`WildKingdomsManager.updateDirtyBuildings()`**：任意野生建筑（树木/灌木/矿石等）增删或状态变化即触发，原版通过 `foreach (Building b in World.world.buildings)` 经装箱 `IEnumerator<Building>` 串行扫描全部 `24,252` 栋建筑并写入少数野生王国列表。改用 `getSimpleList()`（直接同步自 `_container._hashSet`，确保与 `foreach` 集合计数严格一致、规避 `dict.Count` 漂移与 `getSimpleArray()` 尾部残留槽位风险）+ 分片 `Parallel.For`（配合单槽 last-kingdom 指针缓存零分配分桶）+ 主线程按分片顺序 `AddRange` 合并，语义与顺序完全等价。
 2. **`ActorManager.prepareForMetaChecks()`（`0.759 ms`）**：
    - 位于 `units.checkContainer()` 之后，每帧首次调用 `getSimpleList()` 时因 `_dirty_list` 触发 `HashSet -> List` 拷贝，随后串行扫描约 `7,500–8,000` 个 Actor 按 `isAlive() / kingdom.wild` 分入 4 个列表；将分类扫描改为分片 `Parallel.For` + 预容量主线程合并，无任何 Unity API 或跨对象写入。
 3. **`MapBox.checkEventHouses()`（`0.770 ms`）**：
-   - `buildings.event_houses` 为真时先清空 `occupied_buildings` 住户与船只计数，再串行遍历全部 Actor 检查 `_home_building` 和 `inside_building`。可将全部 Actor 的只读判定（`isUsable()`、`isAbandoned()`、`city` 归属）前移至分片 `Parallel.For` 收集 `InvalidHome / ValidHome / InvalidInside` 三张小表，主线程按确定顺序提交 `clearHomeBuilding + changeHappiness`、`residents.Add / increaseBoatCounter`、`exitBuilding + cancelAllBeh` 并在末尾复位 `event_houses = false`。
-4. **`MapBox.checkDirtyUnits()`（`0.883 ms`）**：
-   - 原版在脏管理器数 `>= 3` 时已用 `Parallel.ForEach(_list_meta_main_managers, ...)` 并行，但存在两处浪费：`num == 2` 时退回串行，且 `Parallel.ForEach` 每次遍历全部 11 个管理器（含未脏项）。改为零分配紧致脏数组 `Parallel.For(0, dirtyCount, ...)` 并在 `dirtyCount >= 2` 时并行。
+   - `buildings.event_houses` 为真时先清空 `occupied_buildings` 住户与船只计数，再串行遍历全部 Actor 检查 `_home_building` 和 `inside_building`。可将全部 Actor 的只读判定（`isUsable()`、`isAbandoned()`、`city` 归属）及 `home.residents` / `actor.data.id` / `component_docks` 引用预解析前移至分片 `Parallel.For` 收集 `InvalidHome / ValidResidents / ValidBoats / InvalidInside` 四张紧凑表，主线程仅执行确定顺序的提交（免去数千次冷指针解引用）并在末尾复位 `event_houses = false`。
+4. **`MapBox.checkDirtyUnits()`（`0.883 ms`，实测后诚实淘汰）**：
+   - 原版在 `_list_meta_main_managers`（共 14 个管理器）中脏管理器数 `>= 3` 时本就已调用 `Parallel.ForEach` 并行；大人口存档几乎每帧都有 `>= 3` 个脏管理器。试做紧凑脏数组补丁在 5 轮对照中表现纯噪声波动（`+10.9%` 至 `-16.3%`）且需额外承担未覆盖 `beginChecksUnits/parallelDirtyUnitsCheck` 的冲突面，因此按“无稳定正向收益即淘汰”原则已移除该子补丁，将 `MapBox` 补丁面收窄至收益明确的 2 处（全模组共 7 处补丁）。
 5. **暂缓 `u10_checkSmoothMovement` 与 `b3_findEnemyTarget` 的实证依据**：
    - **`b3_findEnemyTarget`**：反编译 `EnemiesFinder` / `EnemyFinderContainer` 证实其内部维护全局静态可变 `Dictionary<Kingdom, EnemyFinderContainer>`、`UnsafeGenericPool<EnemyFinderData>` 且调用非线程安全 `Randy.randomChance()`，并行化需主线程预热 + 绕开静态池且与战斗/AI Mod 冲突面高于元对象链。
    - **`u10_checkSmoothMovement`**：反编译 `Actor.precalcMovementSpeed` 与 `updateMovement` 证实 `x5` 倍速下 `movementDelta` 较大，大量移动单位每帧跨越格边界进入写 Tile/路径的 `updatePathMovement()`，纯插值快路径占比受限。两者留待 v0.3 评估。
 
 ### 7.2 v0.2 多轮拆分与叠加对照实测结果（6 号存档，`x5`，每阶段 `1.5s` 预热 + `8.0s` 按帧 `latest_result` 采样）
 
-> 注：v0.2 改进了 `BenchmarkRunner`，由读取原版滑动平均改为按帧累加 `Bench.getBenchResultAsDouble(..., pAverage: false)`（`latest_result`），彻底消除 A1 / B / A2 跨阶段窗口串扰。同时 `Round 1` 处于存档载入初期热身（`A1` 阶段 `check_dirty_meta_objects` 仅 `~0.2 ms`），`Round 2 / Round 3` 代表稳态模拟负载（`check_dirty_meta_objects` 稳定在 `2.35–3.24 ms`）。
+> 注：v0.2 改进了 `BenchmarkRunner`，由读取原版滑动平均改为按帧累加 `Bench.getBenchResultAsDouble(..., pAverage: false)`（`latest_result`），彻底消除 A1 / B / A2 跨阶段窗口串扰。同时 `Round 1` 处于存档载入初期热身（`A1` 阶段 `check_dirty_meta_objects` 仅 `~0.2 ms`），`Round 2 / Round 3` 代表稳态模拟负载（`check_dirty_meta_objects` 稳定在 `2.30–3.24 ms`）。
 
 | 实验组 | 轮次 | 整帧均耗时 A1 / B / A2 (ms) | 整帧 Delta | P95 A1 / B / A2 (ms) | 元对象链总耗时 A1 / B / A2 (ms) | 元对象链 Delta | `obj` Delta | `prep` Delta | `houses` Delta | `units` Delta |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **实验 1**：仅 `meta_dirty_buildings` | R1 | 22.81 / 23.09 / 26.92 | **`-7.1%` (`-1.78 ms`)** | 31.75 / 31.85 / 34.31 | 2.631 / 2.963 / 4.711 | `-19.3%` (`-0.708 ms`) | **`-57.7%`** | -2.2% | -4.5% | +14.9% |
-| **实验 1**：仅 `meta_dirty_buildings` | R2（稳态） | 25.53 / **23.37** / 24.68 | **`-6.9%` (`-1.74 ms`)** | 33.14 / **30.55** / 32.40 | 4.679 / **3.064** / 4.686 | **`-34.6%` (`-1.619 ms`)** | **`-62.7%`** | +2.5% | -1.3% | -8.3% |
-| **实验 2**：仅 `meta_units_and_houses` | R1 | 23.40 / 24.23 / 26.59 | **`-3.1%` (`-0.77 ms`)** | 32.54 / 32.33 / 34.53 | 2.785 / 3.745 / 4.755 | `-0.7%` (`-0.025 ms`) | +22.7% | **`-43.4%`** | **`-11.3%`** | +10.9% |
-| **实验 2**：仅 `meta_units_and_houses` | R2（稳态） | 25.42 / **24.14** / 24.47 | **`-3.2%` (`-0.81 ms`)** | 33.61 / **31.30** / 32.58 | 4.623 / **4.066** / 4.472 | **`-10.6%` (`-0.482 ms`)** | +4.0% | **`-48.2%`** | **`-15.5%`** | **`-16.3%`** |
-| **实验 3**：v0.2 全部默认模块叠加 | R1 | 25.20 / **23.74** / 28.53 | **`-11.6%` (`-3.12 ms`)** | 37.92 / **33.11** / 37.10 | 2.987 / **2.520** / 5.000 | **`-36.9%` (`-1.473 ms`)** | **`-63.6%`** | **`-48.3%`** | **`-18.8%`** | `-3.9%` |
-| **实验 3**：v0.2 全部默认模块叠加 | R2（稳态） | 27.38 / **24.82** / 26.68 | **`-8.2%` (`-2.21 ms`)** | 36.17 / **33.46** / 39.03 | 5.166 / **3.184** / 5.195 | **`-38.5%` (`-1.996 ms`)** | **`-55.4%`** | **`-49.3%`** | **`-12.6%`** | `+1.6%` |
-| **实验 3**：v0.2 全部默认模块叠加 | R3（稳态） | 26.79 / **23.98** / 26.63 | **`-10.2%` (`-2.72 ms`)** | 35.11 / **31.85** / 35.79 | 5.194 / **3.006** / 5.453 | **`-43.5%` (`-2.317 ms`)** | **`-57.4%`** | **`-49.8%`** | **`-8.5%`** | **`-14.0%`** |
+| **实验 1（初版）**：仅 `meta_dirty_buildings` | R1 | 22.81 / 23.09 / 26.92 | **`-7.1%` (`-1.78 ms`)** | 31.75 / 31.85 / 34.31 | 2.631 / 2.963 / 4.711 | `-19.3%` (`-0.708 ms`) | **`-57.7%`** | -2.2% | -4.5% | +14.9% |
+| **实验 1（初版）**：仅 `meta_dirty_buildings` | R2（稳态） | 25.53 / **23.37** / 24.68 | **`-6.9%` (`-1.74 ms`)** | 33.14 / **30.55** / 32.40 | 4.679 / **3.064** / 4.686 | **`-34.6%` (`-1.619 ms`)** | **`-62.7%`** | +2.5% | -1.3% | -8.3% |
+| **实验 2（初版）**：仅 `meta_units_and_houses` | R1 | 23.40 / 24.23 / 26.59 | **`-3.1%` (`-0.77 ms`)** | 32.54 / 32.33 / 34.53 | 2.785 / 3.745 / 4.755 | `-0.7%` (`-0.025 ms`) | +22.7% | **`-43.4%`** | **`-11.3%`** | +10.9% |
+| **实验 2（初版）**：仅 `meta_units_and_houses` | R2（稳态） | 25.42 / **24.14** / 24.47 | **`-3.2%` (`-0.81 ms`)** | 33.61 / **31.30** / 32.58 | 4.623 / **4.066** / 4.472 | **`-10.6%` (`-0.482 ms`)** | +4.0% | **`-48.2%`** | **`-15.5%`** | `-16.3%` |
+| **实验 3（初版）**：v0.2 全默认模块叠加 | R2（稳态） | 27.38 / **24.82** / 26.68 | **`-8.2%` (`-2.21 ms`)** | 36.17 / **33.46** / 39.03 | 5.166 / **3.184** / 5.195 | **`-38.5%` (`-1.996 ms`)** | **`-55.4%`** | **`-49.3%`** | **`-12.6%`** | `+1.6%` |
+| **实验 4（修订定稿）**：`getSimpleList` + `houses` 预解析 + 剔除 `checkDirtyUnits` 全叠加 | R1 | 22.74 / **22.61** / 27.64 | **`-10.2%` (`-2.58 ms`)** | 33.09 / **30.83** / 36.60 | 2.547 / **2.304** / 4.998 | **`-38.9%` (`-1.469 ms`)** | **`-69.7%`** | **`-44.6%`** | **`-39.7%`** | +18.9%（原版） |
+| **实验 4（修订定稿）**：全默认模块叠加 | R2（稳态） | 25.01 / **22.73** / 24.87 | **`-8.9%` (`-2.21 ms`)** | 32.32 / **29.89** / 31.71 | 4.624 / **2.526** / 4.805 | **`-46.4%` (`-2.188 ms`)** | **`-67.7%`** | **`-44.9%`** | **`-34.9%`** | +16.3%（原版） |
+| **实验 4（修订定稿）**：全默认模块叠加 | R3（稳态） | 24.56 / **21.93** / 25.14 | **`-11.7%` (`-2.91 ms`)** | 32.07 / **28.86** / 32.89 | 4.817 / **2.265** / 5.022 | **`-54.0%` (`-2.654 ms`)** | **`-67.5%`** | **`-47.3%`** | **`-41.5%`** | -7.0%（原版） |
 
-### 7.3 实测结论与诚实评估
+### 7.3 实测结论、冲突探针实证与诚实评估
 
-1. **高度可加且稳定复现**：实验 1 稳态节省 `1.62 ms`（整帧 `-6.9%`），实验 2 稳态节省 `0.48 ms`（整帧 `-3.2%`），叠加实验 3 在稳态 R2/R3 实测节省元对象链 **`2.00–2.32 ms`（`-38.5% ~ -43.5%`）**、整帧 **`2.21–2.72 ms`（`-8.2% ~ -10.2%`，三轮均值 `-10.0%` / `-2.68 ms`）**，P95 帧时间同步下降 **`3.6–4.1 ms`**。
+1. **修订定稿全面胜出且可复现**：在改用 `getSimpleList()` 对齐容器语义、在工作线程预解析 `home.residents` / `actor.data.id` / `component_docks` 并剔除无稳定收益的 `checkDirtyUnits` 补丁后，实验 4 在稳态 R2/R3 实测元对象链总压降达到 **`-46.4% ~ -54.0%`（`-2.19 ~ -2.65 ms`）**，整帧三轮均值 **`-10.3%`（`-2.57 ms`，单轮 `-8.9% ~ -11.7%`）**，P95 帧时间下降 **`2.1–4.0 ms`**。
 2. **各子项拆解**：
-   - `MetaDirtyBuildingsParallel`（`CityManager` + `WildKingdomsManager`）：最大贡献项，全部 5 轮开启均稳定压降 `check_dirty_meta_objects` **`55.4%–63.6%`**。
-   - `MetaUnitsAndHousesParallel` 中 `prepareForMetaChecks` 全部 5 轮稳定压降 **`43.4%–49.8%`**；`checkEventHouses` 全部 5 轮稳定压降 **`8.5%–18.8%`**；`checkDirtyUnits` 因原版 `>=3` 时已并行，收益偏小且受单帧脏管理器数量波动（`-16.3%` 至 `+10.9%`，整体小幅正向、零负回归）。
-3. **对 v0.1 单轮 `actors` 数据的修正**：多轮复测证实实验 3 稳态下 `actors` 自身基本持平（`-1.4% / +0.6%`），说明 v0.1 单轮 `actors=-9.8%` 含有较高世界动态噪声；真正可复现的整帧大头收益来自 v0.2 元对象脏检查链并行化。
-4. **稳定性与模拟一致性**：3 组共 7 轮压测中 `Player.log` 零 SmoothWorldBox 异常、5 个模块均 `trips=0`，人口（`7,979 -> ~7,100`）与建筑（`24,252 -> ~22,600–23,800`）演化一致，且 6 号存档保持完全只读。
+   - `MetaDirtyBuildingsParallel`（`CityManager` + `WildKingdomsManager`）：最大贡献项，修订定稿 3 轮稳定压降 `check_dirty_meta_objects` **`67.5%–69.7%`**。
+   - `MetaUnitsAndHousesParallel` 中 `prepareForMetaChecks` 稳定压降 **`44.6%–47.3%`**；`checkEventHouses` 经主线程零冗余解引用改造后，压降幅度由初版 `~13%` 跃升至 **`34.9%–41.5%`**。
+   - `MapBox.checkDirtyUnits` 因原版 `>=3` 时已并行，无稳定收益且增加冲突面，已诚实移除。
+3. **合成冲突 Mod 真机验证（`HarmonyGuard`）**：构造临时第三方 NML 探针 Mod 分别对 `City.listBuilding`（Postfix）与 `Actor.checkHomeBuilding`（Prefix）打补丁，实机启动加载 6 号存档证实 `PostInit` 准确拦截冲突，将 `meta_dirty_buildings` 与 `meta_units_and_houses` 原子降级为 `DegradedByConflict (patches=0, trips=0)` 并安全回退原版运行，其余无冲突模块（`adaptive_parallel`、`region_path_cache`）保持 `Active`，全程零异常（验证完成后已移除临时探针）。
+4. **对 v0.1 单轮 `actors` 数据的修正**：多轮复测证实稳态下 `actors` 自身基本持平（`+0.6% / +0.9%`），说明 v0.1 单轮 `actors=-9.8%` 含有较高世界动态噪声；真正稳定可复现的整帧大头收益来自 v0.2 元对象脏检查链并行化。
+5. **稳定性与模拟一致性**：全部实机压测中 `Player.log` 零 SmoothWorldBox 异常/警告、全模组 7 处补丁 `trips=0`，人口（`7,979 -> ~7,000`）与建筑（`24,252 -> ~22,600–24,025`）演化一致，且 6 号存档保持完全只读。

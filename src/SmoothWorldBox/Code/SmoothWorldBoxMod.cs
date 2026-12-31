@@ -99,26 +99,26 @@ namespace SmoothWorldBox
             _harmonyGuard?.UnpatchAll();
         }
 
-        private static void SyncPilotStates()
+        internal static void SyncPilotStates()
         {
             AdaptiveParallelScheduler.SyncMaxDegreeOfParallelism();
             ChunkBatchesPilot.Sync();
 
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyAdaptiveParallel,
-                ModSettings.EffectiveAdaptiveParallel ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+                ModSettings.EnableAdaptiveParallel ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyChunkBatches,
-                ModSettings.EffectiveChunkBatches ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+                ModSettings.EnableChunkBatches ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyRegionPathCache,
-                ModSettings.EffectiveRegionPathCache ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+                ModSettings.EnableRegionPathCache ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyMetaDirtyBuildings,
-                ModSettings.EffectiveMetaDirtyBuildings ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+                ModSettings.EnableMetaDirtyBuildings ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
-                ModSettings.EffectiveMetaUnitsAndHouses ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+                ModSettings.EnableMetaUnitsAndHouses ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
         }
     }
 }

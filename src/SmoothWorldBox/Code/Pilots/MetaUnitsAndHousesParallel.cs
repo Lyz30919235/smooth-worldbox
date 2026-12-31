@@ -13,16 +13,30 @@ namespace SmoothWorldBox.Pilots
     {
         private const int ActorBatchSize = 512;
 
+        private struct ValidResidentEntry
+        {
+            public HashSet<long> Residents;
+            public long ActorId;
+        }
+
+        private struct ValidBoatEntry
+        {
+            public Docks Dock;
+            public Actor Boat;
+        }
+
         private sealed class HouseBatchResult
         {
             public readonly List<Actor> InvalidHome = new List<Actor>(16);
-            public readonly List<Actor> ValidHome = new List<Actor>(256);
+            public readonly List<ValidResidentEntry> ValidResidents = new List<ValidResidentEntry>(256);
+            public readonly List<ValidBoatEntry> ValidBoats = new List<ValidBoatEntry>(8);
             public readonly List<Actor> InvalidInside = new List<Actor>(8);
 
             public void Clear()
             {
                 InvalidHome.Clear();
-                ValidHome.Clear();
+                ValidResidents.Clear();
+                ValidBoats.Clear();
                 InvalidInside.Clear();
             }
         }
@@ -45,7 +59,6 @@ namespace SmoothWorldBox.Pilots
 
         private static HouseBatchResult[] _houseBatches = Array.Empty<HouseBatchResult>();
         private static PrepBatchResult[] _prepBatches = Array.Empty<PrepBatchResult>();
-        private static BaseSystemManager[] _dirtyManagersScratch = new BaseSystemManager[16];
 
         public static long HousesParallelRuns;
         public static long HousesSerialFallbacks;
@@ -55,27 +68,37 @@ namespace SmoothWorldBox.Pilots
         public static long PrepSerialFallbacks;
         public static double LastPrepWallMs;
 
-        public static long DirtyUnitsParallelRuns;
-        public static long DirtyUnitsSerialRuns;
-        public static double LastDirtyUnitsWallMs;
-
         public static void RegisterPatches(HarmonyGuard guard)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            const BindingFlags hierarchyFlags = flags | BindingFlags.FlattenHierarchy;
 
             MethodInfo checkEventHouses = typeof(MapBox).GetMethod("checkEventHouses", flags, null, Type.EmptyTypes, null);
             MethodInfo prepareForMetaChecks = typeof(ActorManager).GetMethod("prepareForMetaChecks", flags, null, Type.EmptyTypes, null);
-            MethodInfo checkDirtyUnits = typeof(MapBox).GetMethod("checkDirtyUnits", flags, null, Type.EmptyTypes, null);
 
             MethodInfo checkHomeBuilding = typeof(Actor).GetMethod("checkHomeBuilding", flags, null, Type.EmptyTypes, null);
             MethodInfo clearHomeBuilding = typeof(Actor).GetMethod("clearHomeBuilding", flags, null, Type.EmptyTypes, null);
             MethodInfo exitBuilding = typeof(Actor).GetMethod("exitBuilding", flags, null, Type.EmptyTypes, null);
+            MethodInfo actorIsAlive = typeof(Actor).GetMethod("isAlive", hierarchyFlags, null, Type.EmptyTypes, null);
+            MethodInfo buildingIsUsable = typeof(Building).GetMethod("isUsable", flags, null, Type.EmptyTypes, null);
+            MethodInfo buildingIsAbandoned = typeof(Building).GetMethod("isAbandoned", flags, null, Type.EmptyTypes, null);
 
             if (guard.HasAnyExternalPatches(
                 FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
                 checkHomeBuilding,
                 clearHomeBuilding,
-                exitBuilding))
+                exitBuilding,
+                actorIsAlive,
+                buildingIsUsable,
+                buildingIsAbandoned))
+            {
+                return;
+            }
+
+            if (!guard.CanPatchTargetsSafely(
+                FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
+                checkEventHouses,
+                prepareForMetaChecks))
             {
                 return;
             }
@@ -86,18 +109,11 @@ namespace SmoothWorldBox.Pilots
             MethodInfo prepPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
                 nameof(PrepareForMetaChecksPrefix),
                 BindingFlags.Static | BindingFlags.NonPublic);
-            MethodInfo dirtyUnitsPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
-                nameof(CheckDirtyUnitsPrefix),
-                BindingFlags.Static | BindingFlags.NonPublic);
 
             guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, checkEventHouses, prefix: new HarmonyMethod(housesPrefix));
             if (!FeatureCircuitBreaker.IsDegradedOrTripped(FeatureCircuitBreaker.KeyMetaUnitsAndHouses))
             {
                 guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, prepareForMetaChecks, prefix: new HarmonyMethod(prepPrefix));
-            }
-            if (!FeatureCircuitBreaker.IsDegradedOrTripped(FeatureCircuitBreaker.KeyMetaUnitsAndHouses))
-            {
-                guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, checkDirtyUnits, prefix: new HarmonyMethod(dirtyUnitsPrefix));
             }
         }
 
@@ -111,11 +127,15 @@ namespace SmoothWorldBox.Pilots
             {
                 _prepBatches[i]?.Clear();
             }
-            Array.Clear(_dirtyManagersScratch, 0, _dirtyManagersScratch.Length);
         }
 
         private static bool CheckEventHousesPrefix(MapBox __instance)
         {
+            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
+            {
+                return true;
+            }
+
             if (__instance == null || __instance.buildings == null)
             {
                 return true;
@@ -124,11 +144,6 @@ namespace SmoothWorldBox.Pilots
             if (!__instance.buildings.event_houses)
             {
                 return false;
-            }
-
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
-            {
-                return true;
             }
 
             if (__instance.units == null || __instance.parallel_options == null)
@@ -184,15 +199,31 @@ namespace SmoothWorldBox.Pilots
                         Building home = actor._home_building;
                         if (home != null)
                         {
+                            BuildingAsset homeAsset = home.asset;
                             if (!home.isUsable()
                                 || home.isAbandoned()
-                                || (home.asset.city_building && home.city != actor.city))
+                                || (homeAsset != null && homeAsset.city_building && home.city != actor.city))
                             {
                                 res.InvalidHome.Add(actor);
                             }
-                            else
+                            else if (homeAsset != null && homeAsset.docks)
                             {
-                                res.ValidHome.Add(actor);
+                                if (home.component_docks != null)
+                                {
+                                    res.ValidBoats.Add(new ValidBoatEntry
+                                    {
+                                        Dock = home.component_docks,
+                                        Boat = actor
+                                    });
+                                }
+                            }
+                            else if (home.residents != null && actor.data != null)
+                            {
+                                res.ValidResidents.Add(new ValidResidentEntry
+                                {
+                                    Residents = home.residents,
+                                    ActorId = actor.data.id
+                                });
                             }
                         }
 
@@ -218,25 +249,23 @@ namespace SmoothWorldBox.Pilots
                     }
                     invHome.Clear();
 
-                    List<Actor> valHome = res.ValidHome;
-                    int valHomeCount = valHome.Count;
-                    for (int i = 0; i < valHomeCount; i++)
+                    List<ValidResidentEntry> validResidents = res.ValidResidents;
+                    int vrCount = validResidents.Count;
+                    for (int i = 0; i < vrCount; i++)
                     {
-                        Actor a = valHome[i];
-                        Building home = a._home_building;
-                        if (home != null)
-                        {
-                            if (home.asset.docks)
-                            {
-                                home.component_docks.increaseBoatCounter(a);
-                            }
-                            else
-                            {
-                                home.residents.Add(a.data.id);
-                            }
-                        }
+                        ValidResidentEntry entry = validResidents[i];
+                        entry.Residents.Add(entry.ActorId);
                     }
-                    valHome.Clear();
+                    validResidents.Clear();
+
+                    List<ValidBoatEntry> validBoats = res.ValidBoats;
+                    int vbCount = validBoats.Count;
+                    for (int i = 0; i < vbCount; i++)
+                    {
+                        ValidBoatEntry entry = validBoats[i];
+                        entry.Dock.increaseBoatCounter(entry.Boat);
+                    }
+                    validBoats.Clear();
 
                     List<Actor> invInside = res.InvalidInside;
                     int invInsideCount = invInside.Count;
@@ -316,7 +345,8 @@ namespace SmoothWorldBox.Pilots
 
                         if (actor.isAlive())
                         {
-                            if (actor.kingdom.wild)
+                            Kingdom k = actor.kingdom;
+                            if (k != null && k.wild)
                             {
                                 res.Wild.Add(actor);
                             }
@@ -376,75 +406,6 @@ namespace SmoothWorldBox.Pilots
                 long t1 = Stopwatch.GetTimestamp();
                 LastPrepWallMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
                 Interlocked.Increment(ref PrepParallelRuns);
-
-                return false;
-            }
-            catch (Exception ex)
-            {
-                Exception root = ex is AggregateException ae && ae.InnerException != null ? ae.InnerException : ex;
-                FeatureCircuitBreaker.Trip(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, root);
-                ClearScratch();
-                return true;
-            }
-        }
-
-        private static bool CheckDirtyUnitsPrefix(MapBox __instance)
-        {
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
-            {
-                return true;
-            }
-
-            if (__instance == null || __instance._list_meta_main_managers == null || __instance.parallel_options == null)
-            {
-                return true;
-            }
-
-            try
-            {
-                List<BaseSystemManager> managers = __instance._list_meta_main_managers;
-                int managerCount = managers.Count;
-                if (_dirtyManagersScratch.Length < managerCount)
-                {
-                    _dirtyManagersScratch = new BaseSystemManager[managerCount];
-                }
-
-                int dirtyCount = 0;
-                for (int i = 0; i < managerCount; i++)
-                {
-                    BaseSystemManager mgr = managers[i];
-                    if (mgr != null && mgr.isUnitsDirty())
-                    {
-                        _dirtyManagersScratch[dirtyCount++] = mgr;
-                    }
-                }
-
-                if (dirtyCount == 0)
-                {
-                    return false;
-                }
-
-                long t0 = Stopwatch.GetTimestamp();
-
-                if (dirtyCount == 1)
-                {
-                    _dirtyManagersScratch[0].parallelDirtyUnitsCheck();
-                    _dirtyManagersScratch[0] = null;
-                    Interlocked.Increment(ref DirtyUnitsSerialRuns);
-                }
-                else
-                {
-                    BaseSystemManager[] dirtyArr = _dirtyManagersScratch;
-                    Parallel.For(0, dirtyCount, __instance.parallel_options, i =>
-                    {
-                        dirtyArr[i].parallelDirtyUnitsCheck();
-                    });
-                    Array.Clear(dirtyArr, 0, dirtyCount);
-                    Interlocked.Increment(ref DirtyUnitsParallelRuns);
-                }
-
-                long t1 = Stopwatch.GetTimestamp();
-                LastDirtyUnitsWallMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
 
                 return false;
             }

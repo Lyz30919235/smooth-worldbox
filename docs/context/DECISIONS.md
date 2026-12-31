@@ -50,8 +50,8 @@
 - **日期**：`2026-12-31`
 - **来源**：v0.1 实机热点基线与 v0.2 定向反编译实证（见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#7-v02-定向反编译审计与多轮对照实测元对象脏检查链)）
 - **决定**：
-  1. v0.2 优先落地两个低冲突、可独立开关的并行模块：`meta_dirty_buildings`（`CityManager` + `WildKingdomsManager` 脏建筑重建）与 `meta_units_and_houses`（`MapBox.checkEventHouses` + `ActorManager.prepareForMetaChecks` + `MapBox.checkDirtyUnits`），均采用“只读/分片并行 + 主线程确定顺序提交”。
-  2. 扩展 `HarmonyGuard` 增加伴随方法（如 `City.listBuilding`、`Building.setKingdomCiv`、`Actor.checkHomeBuilding` 等）外部补丁检测，发现任何外部 Prefix/Postfix/Transpiler 即整模块降级主线程原版执行。
+  1. v0.2 优先落地两个低冲突、可独立开关的并行模块：`meta_dirty_buildings`（`CityManager` + `WildKingdomsManager` 脏建筑重建，`Wild` 路径采用 `getSimpleList()` 与 `_container._hashSet` 严格对齐）与 `meta_units_and_houses`（`MapBox.checkEventHouses` + `ActorManager.prepareForMetaChecks`），均采用“只读/分片并行 + 主线程确定顺序提交”；诚实淘汰无稳定正向收益的 `MapBox.checkDirtyUnits` 子补丁。
+  2. 扩展 `HarmonyGuard` 增加伴随方法（`CityManager.clearAllBuildingLists`、`City.listBuilding`、`City.setBuildingDictType/ID`、`Building.setKingdomCiv/setKingdom/isUsable/isAbandoned/isAlive`、`Actor.checkHomeBuilding/clearHomeBuilding/exitBuilding/isAlive` 等共 16 处）外部补丁检测、空方法反射失败安全熔断与多目标原子预检，发现任何外部冲突即整模块零补丁降级主线程原版执行（已通过合成冲突 Mod 真机验证）。
   3. 暂缓并行化 `b3_findEnemyTarget`（静态 `EnemiesFinder` 池与非线程安全 `Randy`）和 `u10_checkSmoothMovement`（`x5` 倍速下跨格进入 `updatePathMovement` 比例高），留待 v0.3 进一步评估。
 - **影响范围**：v0.2 模组架构、默认配置项、F10 诊断与多轮 A/B/A 基准验证体系。
 

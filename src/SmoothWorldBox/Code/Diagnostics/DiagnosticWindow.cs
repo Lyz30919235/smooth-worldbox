@@ -150,7 +150,7 @@ namespace SmoothWorldBox.Diagnostics
             GUILayout.Label($"[buildings] wall={bt.LastParallelWallMs:F3} ms | apply={bt.LastApplyResultsMs:F3} ms | batches={bt.LastBatchCount} | par={bt.ParallelRuns} | serial={bt.SerialFallbackRuns}");
             GUILayout.Label($"[region_path_cache] hits={Interlocked.Read(ref PerfCollector.RegionCacheHits)} | misses={Interlocked.Read(ref PerfCollector.RegionCacheMisses)} | evictions={Interlocked.Read(ref PerfCollector.RegionCacheEvictions)}");
             GUILayout.Label($"[meta_dirty_buildings] city={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityParallelRuns)} ({MetaDirtyBuildingsParallel.LastCityWallMs:F3}ms) | wild={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildParallelRuns)} ({MetaDirtyBuildingsParallel.LastWildWallMs:F3}ms)");
-            GUILayout.Label($"[meta_units_houses] houses={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesParallelRuns)} ({MetaUnitsAndHousesParallel.LastHousesWallMs:F3}ms) | prep={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepParallelRuns)} ({MetaUnitsAndHousesParallel.LastPrepWallMs:F3}ms) | dirtyUnits={Interlocked.Read(ref MetaUnitsAndHousesParallel.DirtyUnitsParallelRuns)}/{Interlocked.Read(ref MetaUnitsAndHousesParallel.DirtyUnitsSerialRuns)}");
+            GUILayout.Label($"[meta_units_houses] houses={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesParallelRuns)} ({MetaUnitsAndHousesParallel.LastHousesWallMs:F3}ms) | prep={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepParallelRuns)} ({MetaUnitsAndHousesParallel.LastPrepWallMs:F3}ms)");
         }
 
         private static void DrawHotspotsTab(bool zh)

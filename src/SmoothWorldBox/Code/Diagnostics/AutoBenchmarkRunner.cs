@@ -53,6 +53,12 @@ namespace SmoothWorldBox.Diagnostics
         private static float _stateTimer;
         private static bool _savedAutosavesFlag = true;
         private static bool _autosavesDisabled;
+        private static bool _savedUserSettings;
+        private static bool _origAdaptiveParallel;
+        private static bool _origChunkBatches;
+        private static bool _origRegionPathCache;
+        private static bool _origMetaDirtyBuildings;
+        private static bool _origMetaUnitsAndHouses;
 
         public static bool IsActive =>
             _state != AutoState.Inactive && _state != AutoState.Done;
@@ -72,6 +78,7 @@ namespace SmoothWorldBox.Diagnostics
             _hasMetaDirtyBuildingsOverride = false;
             _hasMetaUnitsAndHousesOverride = false;
             _autosavesDisabled = false;
+            _savedUserSettings = false;
             MultiRoundLog.Clear();
 
             if (string.IsNullOrEmpty(modFolderPath))
@@ -112,7 +119,7 @@ namespace SmoothWorldBox.Diagnostics
             _autosavesDisabled = true;
 
             _state = AutoState.WaitingForStartup;
-            SmoothWorldBoxMod.LogInfo($"[AutoBench] Armed read-only benchmark: slot={_slot}, speed=x{_speed}, warmup={_warmupSeconds:F1}s, measure={_measureSeconds:F1}s, quitAfter={_quitAfter}.");
+            SmoothWorldBoxMod.LogInfo($"[AutoBench] Armed read-only benchmark: label='{_experimentLabel}', slot={_slot}, speed=x{_speed}, rounds={_rounds}, warmup={_warmupSeconds:F1}s, measure={_measureSeconds:F1}s, quitAfter={_quitAfter}.");
         }
 
         public static void OnUpdate()
@@ -179,6 +186,15 @@ namespace SmoothWorldBox.Diagnostics
 
                     case AutoState.StartBenchmark:
                         ScrollWindow.hideAllEvent();
+                        if (!_savedUserSettings)
+                        {
+                            _origAdaptiveParallel = ModSettings.EnableAdaptiveParallel;
+                            _origChunkBatches = ModSettings.EnableChunkBatches;
+                            _origRegionPathCache = ModSettings.EnableRegionPathCache;
+                            _origMetaDirtyBuildings = ModSettings.EnableMetaDirtyBuildings;
+                            _origMetaUnitsAndHouses = ModSettings.EnableMetaUnitsAndHouses;
+                            _savedUserSettings = true;
+                        }
                         if (_hasAdaptiveParallelOverride)
                             ModSettings.EnableAdaptiveParallel = _adaptiveParallelOverride;
                         if (_hasChunkBatchesOverride)
@@ -189,6 +205,7 @@ namespace SmoothWorldBox.Diagnostics
                             ModSettings.EnableMetaDirtyBuildings = _metaDirtyBuildingsOverride;
                         if (_hasMetaUnitsAndHousesOverride)
                             ModSettings.EnableMetaUnitsAndHouses = _metaUnitsAndHousesOverride;
+                        SmoothWorldBoxMod.SyncPilotStates();
 
                         ApplyWorldSpeed(_speed);
                         Config.paused = false;
@@ -221,6 +238,7 @@ namespace SmoothWorldBox.Diagnostics
                         if (_stateTimer >= 0.8f)
                         {
                             RestoreAutosaveFlag();
+                            RestoreUserSettings();
                             _state = AutoState.Done;
                             if (_quitAfter)
                             {
@@ -241,6 +259,21 @@ namespace SmoothWorldBox.Diagnostics
         public static void Shutdown()
         {
             RestoreAutosaveFlag();
+            RestoreUserSettings();
+        }
+
+        private static void RestoreUserSettings()
+        {
+            if (_savedUserSettings)
+            {
+                ModSettings.EnableAdaptiveParallel = _origAdaptiveParallel;
+                ModSettings.EnableChunkBatches = _origChunkBatches;
+                ModSettings.EnableRegionPathCache = _origRegionPathCache;
+                ModSettings.EnableMetaDirtyBuildings = _origMetaDirtyBuildings;
+                ModSettings.EnableMetaUnitsAndHouses = _origMetaUnitsAndHouses;
+                _savedUserSettings = false;
+                SmoothWorldBoxMod.SyncPilotStates();
+            }
         }
 
         private static void RestoreAutosaveFlag()

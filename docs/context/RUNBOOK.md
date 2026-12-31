@@ -51,7 +51,7 @@ git push origin main   # 仅在已配置 origin 远端后执行
 
 - **工具安装与定向反编译状态**：**已执行并验证（`2026-12-31`）** — 用户态安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（适配 .NET 8），已将原版并行管线与元对象脏检查链（`MapBox`、`CityManager`、`WildKingdomsManager`、`KingdomManager`、`ActorManager`、`BuildingManager`、`City`、`Kingdom`、`Building`、`TileZone`、`Actor`、`EnemiesFinder` 等）定向反编译至 `<SCRATCH_DIR>`（仓库外临时目录），审计结论见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
 - **模组离线编译与打包状态**：**已执行并验证（`2026-12-31`，v0.2）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包结构核验通过。
-- **实机部署与游戏内加载状态**：**已执行 v0.2 实机加载与多轮压测验证（`2026-12-31`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，全部 5 个模块（共 8 处补丁）均正常挂载，`Player.log` 零 SmoothWorldBox 异常、零熔断。
+- **实机部署与游戏内加载状态**：**已执行 v0.2 实机加载、多轮压测与合成冲突探针验证（`2026-12-31`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，全部 5 个模块（正常模式共 7 处补丁）均正常挂载，`Player.log` 零 SmoothWorldBox 异常、零熔断；合成冲突探针实测验证冲突降级为 `DegradedByConflict (patches=0)`。
 
 ```bash
 export DOTNET_ROOT="$HOME/.dotnet"

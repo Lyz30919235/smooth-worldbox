@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-- **已完成**：原版 `0.51.2` 并行管线与元对象脏检查链反编译审计、MIT 开源协议落地、**SmoothWorldBox v0.2** 源码实现与离线 `dotnet build -c Release` 零警告通过，以及在本地约 8,000 人口大存档（`x5` 倍速，只读 + SaveGuard）上完成 3 组 7 轮单模块隔离与叠加 A/B/A 实机压测（稳态整帧 `-8.2% ~ -10.2%`、元对象链 `-38.5% ~ -43.5%`、零异常零熔断，详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **已完成**：原版 `0.51.2` 并行管线与元对象脏检查链反编译审计、MIT 开源协议落地、**SmoothWorldBox v0.2** 源码实现与离线 `dotnet build -c Release` 零警告通过，以及在本地约 7,000–8,000 人口大存档（`x5` 倍速，只读 + SaveGuard）上完成多轮单模块隔离与叠加 A/B/A 实机压测及合成冲突 Mod 降级实证（修订定稿稳态整帧 `-8.9% ~ -11.7%`、三轮均值 `-10.3%`、元对象链 `-46.4% ~ -54.0%`、零异常零熔断，详见 [docs/context/NOW.md](docs/context/NOW.md)）。
 - **下一步**：补充小/超大人口档位及多第三方 Mod 共存联调，并评估 v0.3 候选热点（`sim_zones`、`cities`、`b3_findEnemyTarget`）。
 
 ## 目标运行环境

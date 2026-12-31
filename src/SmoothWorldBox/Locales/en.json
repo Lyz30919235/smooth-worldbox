@@ -22,7 +22,7 @@
   "swb_min_parallel_cities": "Min Parallel Cities",
   "swb_min_parallel_cities_description": "Minimum city count before parallelizing CityManager.updateDirtyBuildings.",
   "swb_enable_meta_units_and_houses": "Parallel Meta Units & Houses",
-  "swb_enable_meta_units_and_houses_description": "Parallelize read-only scans for checkEventHouses, prepareForMetaChecks, and compact dirty unit checks.",
+  "swb_enable_meta_units_and_houses_description": "Parallelize read-only scans for checkEventHouses and prepareForMetaChecks with main-thread commit.",
   "swb_min_parallel_meta_actors": "Min Parallel Meta Actors",
   "swb_min_parallel_meta_actors_description": "Minimum actor count before parallelizing meta house/prep scans."
 }
