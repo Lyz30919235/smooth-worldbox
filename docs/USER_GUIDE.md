@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.3）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.4）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -61,6 +61,23 @@
 | `swb_enable_sim_zones_clear` | **空间索引格子/区块并行清理**<br>`SimZones Parallel Tile & Chunk Clear` | 开关 | `true` | `true / false` | 并行清理 `SimObjectsZones.clearTileUnits` 与 `SimObjectsZones.clearChunkObjects` 中的独立格子/区块容器，隐藏大规模随机内存访问延迟。6 号存档实测 `clear_tiles` 压降 **`-71% ~ -76%`**、`clear_chunks` 稳态压降 **`-55% ~ -74%`**。**推荐常开**。 |
 | `swb_min_parallel_clear_tiles` | **并行清理最小格子阈值**<br>`Min Parallel Clear Tiles` | 整数滑块 | `1024` | `256 ~ 8192` | 待清理格子数达到该值后才对 `clear_tiles` / `clear_chunks` 启用并行。默认 `1024`。 |
 | `swb_enable_sim_zones_islands` | **空间索引岛屿单位并行重算**<br>`SimZones Parallel Island Actors` | 开关 | `true` | `true / false` | 并行预解析 `IslandsCalculator.recalcActors` 中的 `actor → current_tile → region → island` 三级指针跳转，随后在主线程严格按原版顺序写入 `TileIsland.actors`。6 号存档实测压降 **`-42% ~ -54%`**。共享 `swb_min_parallel_sim_units` 人口阈值保护。**推荐常开**。 |
+
+---
+
+### 2.4 分组四：`RenderingPrep`（v0.4 渲染准备层无损加速——四条零玩法冲突独立子路径）
+
+> v0.4 在**完全不碰玩法 AI 与单位行为**的前提下，切入小地图与量子精灵的纯渲染准备层。4 条子路径均坚持 **100% 比特级像素/元素等价**，所有 Unity 纹理上传与精灵绘制严格保留在主线程；6 号大人口存档（`7,115–7,645` 人口，`x5` 倍速）三轮叠加实测 `redraw_mini_map` **`-60.9% ~ -68.5%`**、`map_layers_draw` **`-6.0% ~ -15.4%`**、`quantum_sprites` **`-25.3% ~ -28.8%`**，带动整帧三轮均值压降 **`-17.8%`（`-6.20 ms`）**、P95 尖刺下降 **`11.5 ms`**。
+
+| 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `swb_enable_map_edges_redraw` | **小地图边缘重绘加速**<br>`Minimap Edges Redraw Acceleration` | 开关 | `true` | `true / false` | 优化 `WorldLayerEdges.redraw`：当无脏区块时直接跳过空 `SetPixels32 + Apply()` GPU 上传；展开 8 邻域后的区块数达阈值时，对互不重叠的 `chunk.tiles` 并行重绘边缘像素，末尾主线程一次上传。6 号存档实测 `redraw_mini_map` 压降 **`-60.9% ~ -68.5%`**。**强烈推荐常开**。 |
+| `swb_min_parallel_edge_chunks` | **边缘并行最小区块阈值**<br>`Min Parallel Edge Chunks` | 整数滑块 | `16` | `4 ~ 256` | 展开 8 邻域后的待重绘区块数达到此值时启用并行重绘，低于阈值走主线程串行。默认 `16`。 |
+| `swb_enable_map_unit_layer` | **小地图单位层像素并行计算**<br>`Minimap Unit Layer Parallel` | 开关 | `true` | `true / false` | 并行预计算 `UnitLayer.UpdateDirty` 中每位单位的小地图像素颜色（并在主线程预热 `MetaObject._cached_color` 杜绝懒初始化竞态），最后在主线程严格按原版顺序写入 `prevTiles` 与 `pixels[]` 并上传纹理。6 号存档实测 `map_layers_draw` 压降 **`-6.0% ~ -15.4%`**。**推荐常开**。 |
+| `swb_min_parallel_unit_layer_actors` | **单位层并行最小人口阈值**<br>`Min Parallel UnitLayer Actors` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才对小地图单位层像素计算启用并行，小人口存档自动回退原版串行。默认 `1024`。 |
+| `swb_enable_qs_family_icons` | **家族物种图标并行预筛**<br>`QuantumSprite Family Icons Parallel Filter` | 开关 | `true` | `true / false` | 并行过滤 `QuantumSpriteLibrary.drawFamilySpeciesIcons` 中的可见家族；`Family.getActorAsset()`、`getSpriteIcon()` 与 `drawQuantumSprite()` 严格保留在主线程按原版顺序执行。6 号存档三轮叠加实测 `family_species_icons` 压降 **`-22.5% ~ -25.4%`**。**推荐常开**。 |
+| `swb_min_parallel_families` | **家族图标并行最小数量**<br>`Min Parallel Families` | 整数滑块 | `256` | `64 ~ 4096` | 世界家族总数达到该值后才并行预筛可见家族，小地图自动回退原版串行。默认 `256`。 |
+| `swb_enable_qs_favorite_items` | **收藏物品图标并行预筛**<br>`QuantumSprite Favorite Items Parallel Filter` | 开关 | `true` | `true / false` | 并行只读扫描 `ItemManager.list` 并筛选可见收藏物品（不 Hook `Item.switchFavorite`，兼容任意直接改 `data.favorite` 的 Mod），主线程仅绘制极少数命中物品。6 号存档实测 `favorites_items` 压降 **`-50.2% ~ -57.2%`**。**强烈推荐常开**。 |
+| `swb_min_parallel_favorite_items` | **收藏物品并行最小数量**<br>`Min Parallel Favorite Items` | 整数滑块 | `512` | `128 ~ 8192` | 世界物品总数达到该值后才并行预筛收藏物品，小地图自动回退原版串行。默认 `512`。 |
 
 ---
 

@@ -247,8 +247,8 @@
       <div class="header-row">
         <div>
           <h1>
-            <span class="zh">SmoothWorldBox v0.3 — 使用说明与全开关注释</span>
-            <span class="en">SmoothWorldBox v0.3 — User Guide &amp; Config Reference</span>
+            <span class="zh">SmoothWorldBox v0.4 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.4 — User Guide &amp; Config Reference</span>
           </h1>
           <p class="subtitle">
             <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
@@ -264,7 +264,8 @@
         <a href="#quickstart"><span class="zh">快速上手</span><span class="en">Quick Start</span></a>
         <a href="#group-diagnostics"><span class="zh">1. 诊断面板</span><span class="en">1. Diagnostics</span></a>
         <a href="#group-pilots"><span class="zh">2. 核心与元对象调优</span><span class="en">2. Core &amp; Meta Pilots</span></a>
-        <a href="#group-simzones"><span class="zh">3. 空间索引无损加速 (SimZones)</span><span class="en">3. SimZones (v0.3)</span></a>
+        <a href="#group-simzones"><span class="zh">3. 空间索引 (SimZones)</span><span class="en">3. SimZones</span></a>
+        <a href="#group-renderprep"><span class="zh">4. 渲染准备层 (RenderingPrep)</span><span class="en">4. RenderingPrep (v0.4)</span></a>
         <a href="#compat"><span class="zh">冲突降级与状态徽章</span><span class="en">Conflict Guard &amp; Badges</span></a>
         <a href="#presets"><span class="zh">场景推荐预设</span><span class="en">Recommended Presets</span></a>
       </nav>
@@ -287,9 +288,9 @@
           <div class="note"><span class="zh">随时开关白箱多核诊断窗口、热点 Top-N 与一键只读 A/B/A 压测</span><span class="en">Toggle white-box diagnostics, live Top-N hotspots, and built-in read-only A/B/A benchmark</span></div>
         </div>
         <div class="card">
-          <div class="label"><span class="zh">大人口实测（7,200–7,700 人口, x5）</span><span class="en">Large Save Measured (7.2k–7.7k pop, x5)</span></div>
-          <div class="value">SimZones -72.5%</div>
-          <div class="note"><span class="zh">元对象链 -47.0%，整帧均值 -12.4%，P95 尖刺下降 6.2–12.7 ms</span><span class="en">MetaChain -47.0%, Avg Frame -12.4%, P95 spikes cut by 6.2–12.7 ms</span></div>
+          <div class="label"><span class="zh">大人口实测（7,100–7,650 人口, x5）</span><span class="en">Large Save Measured (7.1k–7.65k pop, x5)</span></div>
+          <div class="value"><span class="zh">整帧 -17.8%</span><span class="en">Frame -17.8%</span></div>
+          <div class="note"><span class="zh">P95 -11.5 ms · SimZones -74.2% · 小地图 -65.0% · MetaChain -49.5%</span><span class="en">P95 -11.5 ms · SimZones -74.2% · Minimap -65.0% · MetaChain -49.5%</span></div>
         </div>
         <div class="card">
           <div class="label"><span class="zh">小人口保护（&lt;500 人口）</span><span class="en">Small Map Protection (&lt;500 pop)</span></div>
@@ -593,6 +594,125 @@
       </div>
     </section>
 
+    <section id="group-renderprep">
+      <h2><span class="zh">4. 分组：RenderingPrep（渲染准备层无损加速 · v0.4）</span><span class="en">4. Group: RenderingPrep (Lossless Rendering Prep · v0.4)</span></h2>
+      <p class="zh">完全不碰玩法 AI 与单位行为的 4 条零冲突渲染准备层子路径，坚持 100% 比特级像素/元素等价，所有 Unity 纹理上传与精灵绘制均保留在主线程执行。</p>
+      <p class="en">Four zero-gameplay-conflict rendering-prep subpaths with 100% bit-exact pixel/element equivalence. All Unity texture uploads and sprite draws stay strictly on the main thread.</p>
+      <div class="option-list">
+        <div class="option-card" data-search="swb_enable_map_edges_redraw worldlayeredges redraw minimap renderingprep 边缘 小地图 并行 空上传">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">小地图边缘重绘加速</span><span class="en">Minimap Edges Redraw Acceleration</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_map_edges_redraw</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">优化 <code>WorldLayerEdges.redraw</code>：无脏区块时直接跳过空 GPU 纹理上传；展开 8 邻域后区块数达阈值时并行重绘互不重叠的 <code>chunk.tiles</code>，末尾主线程一次上传。实测 <code>redraw_mini_map</code> 降耗 <strong>60.9%–68.5%</strong>。</span>
+            <span class="en">Skips empty GPU texture uploads in <code>WorldLayerEdges.redraw</code> and parallelizes disjoint chunk tile redraws above threshold (-60.9% to -68.5% on <code>redraw_mini_map</code>).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_edge_chunks edge chunks threshold 边缘 并行 区块 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">边缘并行最小区块阈值</span><span class="en">Min Parallel Edge Chunks</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_edge_chunks</span>
+              <span class="badge slider"><span class="zh">默认：16 (4–256)</span><span class="en">Default: 16 (4–256)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">展开 8 邻域后的待重绘区块数达到此值时启用并行重绘，低于阈值走主线程串行。</span>
+            <span class="en">Minimum expanded chunk count before parallelizing <code>WorldLayerEdges.redraw</code>.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_map_unit_layer unitlayer updatedirty map_layers_draw 小地图 单位层 像素 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">小地图单位层像素并行计算</span><span class="en">Minimap Unit Layer Parallel</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_map_unit_layer</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行预计算 <code>UnitLayer.UpdateDirty</code> 中每位单位的小地图像素颜色（主线程预热 <code>_cached_color</code> 规避懒初始化竞态），主线程严格按原版顺序写入 <code>prevTiles</code> 与 <code>pixels[]</code>。实测 <code>map_layers_draw</code> 降耗 <strong>6.0%–15.4%</strong>。</span>
+            <span class="en">Parallelizes per-actor pixel color evaluation in <code>UnitLayer.UpdateDirty</code> (with main-thread color cache prewarm) and commits sequentially (-6.0% to -15.4% on <code>map_layers_draw</code>).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_unit_layer_actors unitlayer actors threshold 单位层 人口 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">单位层并行最小人口阈值</span><span class="en">Min Parallel UnitLayer Actors</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_unit_layer_actors</span>
+              <span class="badge slider"><span class="zh">默认：1024 (256–8192)</span><span class="en">Default: 1024 (256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界总人口达到此值后才并行计算小地图单位层像素，小人口自动回退串行。</span>
+            <span class="en">Minimum actor count before parallelizing <code>UnitLayer</code> pixel evaluation.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_qs_family_icons quantumsprite family_species_icons 家族 物种 图标 并行 预筛">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">家族物种图标并行预筛</span><span class="en">QuantumSprite Family Icons Parallel Filter</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_qs_family_icons</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行只读过滤 <code>family_species_icons</code> 中的可见家族，仅在主线程调用 <code>getActorAsset()</code>、<code>getSpriteIcon()</code> 与绘制。三轮叠加实测降耗 <strong>22.5%–25.4%</strong>。</span>
+            <span class="en">Parallelizes read-only visibility filtering for <code>family_species_icons</code> while keeping asset/sprite calls on the main thread (-22.5% to -25.4% combined).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_families families threshold 家族 数量 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">家族图标并行最小数量</span><span class="en">Min Parallel Families</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_families</span>
+              <span class="badge slider"><span class="zh">默认：256 (64–4096)</span><span class="en">Default: 256 (64–4096)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界家族总数达到此值后才并行预筛可见家族，低于阈值自动回退原版串行。</span>
+            <span class="en">Minimum family count before parallelizing family icon visibility filtering.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_qs_favorite_items quantumsprite favorites_items 收藏 物品 图标 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">收藏物品图标并行预筛</span><span class="en">QuantumSprite Favorite Items Parallel Filter</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_qs_favorite_items</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">并行只读扫描 <code>ItemManager.list</code> 筛选可见收藏物品（不 Hook <code>Item.switchFavorite</code>，完全兼容任意直接修改物品收藏状态的 Mod）。实测 <code>favorites_items</code> 降耗 <strong>50.2%–57.2%</strong>。</span>
+            <span class="en">Parallelizes read-only favorite filtering for <code>favorites_items</code> without hooking <code>Item.switchFavorite</code> (-50.2% to -57.2%).</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_favorite_items items favorite threshold 收藏 物品 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">收藏物品并行最小数量</span><span class="en">Min Parallel Favorite Items</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_favorite_items</span>
+              <span class="badge slider"><span class="zh">默认：512 (128–8192)</span><span class="en">Default: 512 (128–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界物品总数达到此值后才并行预筛收藏物品，低于阈值自动回退原版串行。</span>
+            <span class="en">Minimum item count before parallelizing favorite item visibility filtering.</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
     <div id="emptyFilterMsg" class="empty-filter-msg hidden-by-filter">
       <span class="zh">未找到匹配的配置项，请尝试清空或更换搜索关键词（例如 <code>sim_zones</code>、<code>parallel</code>、<code>cache</code>）。</span>
       <span class="en">No matching config options found. Try clearing or changing your search keyword (e.g. <code>sim_zones</code>, <code>parallel</code>, <code>cache</code>).</span>
@@ -659,8 +779,8 @@
     </section>
 
     <footer>
-      <span class="zh">SmoothWorldBox v0.3 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
-      <span class="en">SmoothWorldBox v0.3 · MIT License · Offline local documentation bundled with the mod</span>
+      <span class="zh">SmoothWorldBox v0.4 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
+      <span class="en">SmoothWorldBox v0.4 · MIT License · Offline local documentation bundled with the mod</span>
     </footer>
   </main>
 

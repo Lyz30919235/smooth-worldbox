@@ -54,6 +54,14 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _simZonesClearOverride;
         private static bool _hasSimZonesIslandsOverride;
         private static bool _simZonesIslandsOverride;
+        private static bool _hasMapEdgesRedrawOverride;
+        private static bool _mapEdgesRedrawOverride;
+        private static bool _hasMapUnitLayerOverride;
+        private static bool _mapUnitLayerOverride;
+        private static bool _hasQsFamilyIconsOverride;
+        private static bool _qsFamilyIconsOverride;
+        private static bool _hasQsFavoriteItemsOverride;
+        private static bool _qsFavoriteItemsOverride;
         private static bool _quitAfter = true;
 
         private static readonly StringBuilder MultiRoundLog = new StringBuilder(2048);
@@ -71,6 +79,10 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _origSimZonesUnits;
         private static bool _origSimZonesClear;
         private static bool _origSimZonesIslands;
+        private static bool _origMapEdgesRedraw;
+        private static bool _origMapUnitLayer;
+        private static bool _origQsFamilyIcons;
+        private static bool _origQsFavoriteItems;
 
         public static bool IsActive =>
             _state != AutoState.Inactive && _state != AutoState.Done;
@@ -93,6 +105,10 @@ namespace SmoothWorldBox.Diagnostics
             _hasSimZonesUnitsOverride = false;
             _hasSimZonesClearOverride = false;
             _hasSimZonesIslandsOverride = false;
+            _hasMapEdgesRedrawOverride = false;
+            _hasMapUnitLayerOverride = false;
+            _hasQsFamilyIconsOverride = false;
+            _hasQsFavoriteItemsOverride = false;
             _autosavesDisabled = false;
             _savedUserSettings = false;
             MultiRoundLog.Clear();
@@ -213,6 +229,10 @@ namespace SmoothWorldBox.Diagnostics
                             _origSimZonesUnits = ModSettings.EnableSimZonesUnits;
                             _origSimZonesClear = ModSettings.EnableSimZonesClear;
                             _origSimZonesIslands = ModSettings.EnableSimZonesIslands;
+                            _origMapEdgesRedraw = ModSettings.EnableMapEdgesRedraw;
+                            _origMapUnitLayer = ModSettings.EnableMapUnitLayer;
+                            _origQsFamilyIcons = ModSettings.EnableQsFamilyIcons;
+                            _origQsFavoriteItems = ModSettings.EnableQsFavoriteItems;
                             _savedUserSettings = true;
                         }
                         if (_hasAdaptiveParallelOverride)
@@ -233,6 +253,14 @@ namespace SmoothWorldBox.Diagnostics
                             ModSettings.EnableSimZonesClear = _simZonesClearOverride;
                         if (_hasSimZonesIslandsOverride)
                             ModSettings.EnableSimZonesIslands = _simZonesIslandsOverride;
+                        if (_hasMapEdgesRedrawOverride)
+                            ModSettings.EnableMapEdgesRedraw = _mapEdgesRedrawOverride;
+                        if (_hasMapUnitLayerOverride)
+                            ModSettings.EnableMapUnitLayer = _mapUnitLayerOverride;
+                        if (_hasQsFamilyIconsOverride)
+                            ModSettings.EnableQsFamilyIcons = _qsFamilyIconsOverride;
+                        if (_hasQsFavoriteItemsOverride)
+                            ModSettings.EnableQsFavoriteItems = _qsFavoriteItemsOverride;
                         SmoothWorldBoxMod.SyncPilotStates();
 
                         ApplyWorldSpeed(_speed);
@@ -303,6 +331,10 @@ namespace SmoothWorldBox.Diagnostics
                 ModSettings.EnableSimZonesUnits = _origSimZonesUnits;
                 ModSettings.EnableSimZonesClear = _origSimZonesClear;
                 ModSettings.EnableSimZonesIslands = _origSimZonesIslands;
+                ModSettings.EnableMapEdgesRedraw = _origMapEdgesRedraw;
+                ModSettings.EnableMapUnitLayer = _origMapUnitLayer;
+                ModSettings.EnableQsFamilyIcons = _origQsFamilyIcons;
+                ModSettings.EnableQsFavoriteItems = _origQsFavoriteItems;
                 _savedUserSettings = false;
                 SmoothWorldBoxMod.SyncPilotStates();
             }
@@ -337,7 +369,7 @@ namespace SmoothWorldBox.Diagnostics
                 {
                     sb.AppendLine($"Experiment: {_experimentLabel}");
                 }
-                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}");
+                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}, mapEdges={ModSettings.EnableMapEdgesRedraw}, mapUnitLayer={ModSettings.EnableMapUnitLayer}, qsFamily={ModSettings.EnableQsFamilyIcons}, qsFavItems={ModSettings.EnableQsFavoriteItems}");
                 if (MultiRoundLog.Length > 0)
                 {
                     sb.AppendLine("=== Multi-Round A/B/A Results ===");
@@ -456,6 +488,26 @@ namespace SmoothWorldBox.Diagnostics
             {
                 _hasSimZonesIslandsOverride = true;
                 _simZonesIslandsOverride = szi;
+            }
+            if (TryReadBool(json, "enableMapEdgesRedraw", out bool mer))
+            {
+                _hasMapEdgesRedrawOverride = true;
+                _mapEdgesRedrawOverride = mer;
+            }
+            if (TryReadBool(json, "enableMapUnitLayer", out bool mul))
+            {
+                _hasMapUnitLayerOverride = true;
+                _mapUnitLayerOverride = mul;
+            }
+            if (TryReadBool(json, "enableQsFamilyIcons", out bool qfi))
+            {
+                _hasQsFamilyIconsOverride = true;
+                _qsFamilyIconsOverride = qfi;
+            }
+            if (TryReadBool(json, "enableQsFavoriteItems", out bool qfv))
+            {
+                _hasQsFavoriteItemsOverride = true;
+                _qsFavoriteItemsOverride = qfv;
             }
             if (TryReadBool(json, "quitAfter", out bool qa))
                 _quitAfter = qa;

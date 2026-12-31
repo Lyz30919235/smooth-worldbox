@@ -37,6 +37,11 @@ namespace SmoothWorldBox.Diagnostics
         public double AvgSimClearTilesMs;
         public double AvgSimClearChunksMs;
         public double AvgSimIslandsMs;
+        public double AvgRedrawMiniMapMs;
+        public double AvgMapLayersDrawMs;
+        public double AvgQuantumSpritesMs;
+        public double AvgQsFamilyIconsMs;
+        public double AvgQsFavoriteItemsMs;
         public double AvgActorsCount;
         public double AvgBuildingsCount;
         public double UsPerActorPerTick;
@@ -63,6 +68,11 @@ namespace SmoothWorldBox.Diagnostics
         private static double _sumSimClearTilesMs;
         private static double _sumSimClearChunksMs;
         private static double _sumSimIslandsMs;
+        private static double _sumRedrawMiniMapMs;
+        private static double _sumMapLayersDrawMs;
+        private static double _sumQuantumSpritesMs;
+        private static double _sumQsFamilyIconsMs;
+        private static double _sumQsFavoriteItemsMs;
         private static double _sumActorsCount;
         private static double _sumBuildingsCount;
         private static int _metricSamples;
@@ -182,6 +192,11 @@ namespace SmoothWorldBox.Diagnostics
                 _sumSimClearTilesMs += PerfCollector.GetBenchLatestMs("clear_tiles", "sim_zones");
                 _sumSimClearChunksMs += PerfCollector.GetBenchLatestMs("clear_chunks", "sim_zones");
                 _sumSimIslandsMs += PerfCollector.GetBenchLatestMs("islands.recalcActors", "sim_zones");
+                _sumRedrawMiniMapMs += PerfCollector.GetBenchLatestMs("redraw_mini_map", "game_total");
+                _sumMapLayersDrawMs += PerfCollector.GetBenchLatestMs("map_layers_draw", "game_total");
+                _sumQuantumSpritesMs += PerfCollector.GetBenchLatestMs("quantum_sprites", "game_total");
+                _sumQsFamilyIconsMs += PerfCollector.GetBenchLatestMs("family_species_icons", "quantum_sprites");
+                _sumQsFavoriteItemsMs += PerfCollector.GetBenchLatestMs("favorites_items", "quantum_sprites");
                 _sumActorsCount += PerfCollector.GetActorCount();
                 _sumBuildingsCount += PerfCollector.GetBuildingCount();
                 _metricSamples++;
@@ -289,6 +304,11 @@ namespace SmoothWorldBox.Diagnostics
                 res.AvgSimClearTilesMs = _sumSimClearTilesMs / _metricSamples;
                 res.AvgSimClearChunksMs = _sumSimClearChunksMs / _metricSamples;
                 res.AvgSimIslandsMs = _sumSimIslandsMs / _metricSamples;
+                res.AvgRedrawMiniMapMs = _sumRedrawMiniMapMs / _metricSamples;
+                res.AvgMapLayersDrawMs = _sumMapLayersDrawMs / _metricSamples;
+                res.AvgQuantumSpritesMs = _sumQuantumSpritesMs / _metricSamples;
+                res.AvgQsFamilyIconsMs = _sumQsFamilyIconsMs / _metricSamples;
+                res.AvgQsFavoriteItemsMs = _sumQsFavoriteItemsMs / _metricSamples;
                 res.AvgActorsCount = _sumActorsCount / _metricSamples;
                 res.AvgBuildingsCount = _sumBuildingsCount / _metricSamples;
                 res.UsPerActorPerTick = res.AvgActorsCount > 0.5
@@ -320,6 +340,11 @@ namespace SmoothWorldBox.Diagnostics
             double baseSimTiles = (ResultA1.AvgSimClearTilesMs + ResultA2.AvgSimClearTilesMs) * 0.5;
             double baseSimChunks = (ResultA1.AvgSimClearChunksMs + ResultA2.AvgSimClearChunksMs) * 0.5;
             double baseSimIslands = (ResultA1.AvgSimIslandsMs + ResultA2.AvgSimIslandsMs) * 0.5;
+            double baseRedraw = (ResultA1.AvgRedrawMiniMapMs + ResultA2.AvgRedrawMiniMapMs) * 0.5;
+            double baseLayers = (ResultA1.AvgMapLayersDrawMs + ResultA2.AvgMapLayersDrawMs) * 0.5;
+            double baseQs = (ResultA1.AvgQuantumSpritesMs + ResultA2.AvgQuantumSpritesMs) * 0.5;
+            double baseQsFam = (ResultA1.AvgQsFamilyIconsMs + ResultA2.AvgQsFamilyIconsMs) * 0.5;
+            double baseQsFav = (ResultA1.AvgQsFavoriteItemsMs + ResultA2.AvgQsFavoriteItemsMs) * 0.5;
 
             double frameDelta = baseFrame > 0.0001 ? ((ResultB.AvgFrameMs - baseFrame) / baseFrame) * 100.0 : 0.0;
             double actorsDelta = baseActors > 0.0001 ? ((ResultB.AvgActorsMs - baseActors) / baseActors) * 100.0 : 0.0;
@@ -335,18 +360,24 @@ namespace SmoothWorldBox.Diagnostics
             double simTilesDelta = baseSimTiles > 0.0001 ? ((ResultB.AvgSimClearTilesMs - baseSimTiles) / baseSimTiles) * 100.0 : 0.0;
             double simChunksDelta = baseSimChunks > 0.0001 ? ((ResultB.AvgSimClearChunksMs - baseSimChunks) / baseSimChunks) * 100.0 : 0.0;
             double simIslandsDelta = baseSimIslands > 0.0001 ? ((ResultB.AvgSimIslandsMs - baseSimIslands) / baseSimIslands) * 100.0 : 0.0;
+            double redrawDelta = baseRedraw > 0.0001 ? ((ResultB.AvgRedrawMiniMapMs - baseRedraw) / baseRedraw) * 100.0 : 0.0;
+            double layersDelta = baseLayers > 0.0001 ? ((ResultB.AvgMapLayersDrawMs - baseLayers) / baseLayers) * 100.0 : 0.0;
+            double qsDelta = baseQs > 0.0001 ? ((ResultB.AvgQuantumSpritesMs - baseQs) / baseQs) * 100.0 : 0.0;
+            double qsFamDelta = baseQsFam > 0.0001 ? ((ResultB.AvgQsFamilyIconsMs - baseQsFam) / baseQsFam) * 100.0 : 0.0;
+            double qsFavDelta = baseQsFav > 0.0001 ? ((ResultB.AvgQsFavoriteItemsMs - baseQsFav) / baseQsFav) * 100.0 : 0.0;
 
             double minPop = Math.Min(ResultA1.AvgActorsCount, Math.Min(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             double maxPop = Math.Max(ResultA1.AvgActorsCount, Math.Max(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             bool popDriftWarn = maxPop > 10.0 && (maxPop - minPop) / maxPop > 0.10;
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, metaChain={ResultA1.AvgMetaChainMs:F3}ms [obj={ResultA1.AvgMetaDirtyObjectsMs:F3}, units={ResultA1.AvgMetaDirtyUnitsMs:F3}, houses={ResultA1.AvgMetaHousesMs:F3}, prep={ResultA1.AvgMetaPrepMs:F3}], simZones={ResultA1.AvgSimZonesMs:F3}ms/f [units={ResultA1.AvgSimCheckUnitsMs:F2}, bld={ResultA1.AvgSimCheckBuildingsMs:F2}, tiles={ResultA1.AvgSimClearTilesMs:F2}, chunks={ResultA1.AvgSimClearChunksMs:F2}, isl={ResultA1.AvgSimIslandsMs:F2}], pop={ResultA1.AvgActorsCount:F0}, bld={ResultA1.AvgBuildingsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, metaChain={ResultB.AvgMetaChainMs:F3}ms [obj={ResultB.AvgMetaDirtyObjectsMs:F3}, units={ResultB.AvgMetaDirtyUnitsMs:F3}, houses={ResultB.AvgMetaHousesMs:F3}, prep={ResultB.AvgMetaPrepMs:F3}], simZones={ResultB.AvgSimZonesMs:F3}ms/f [units={ResultB.AvgSimCheckUnitsMs:F2}, bld={ResultB.AvgSimCheckBuildingsMs:F2}, tiles={ResultB.AvgSimClearTilesMs:F2}, chunks={ResultB.AvgSimClearChunksMs:F2}, isl={ResultB.AvgSimIslandsMs:F2}], pop={ResultB.AvgActorsCount:F0}, bld={ResultB.AvgBuildingsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, metaChain={ResultA2.AvgMetaChainMs:F3}ms [obj={ResultA2.AvgMetaDirtyObjectsMs:F3}, units={ResultA2.AvgMetaDirtyUnitsMs:F3}, houses={ResultA2.AvgMetaHousesMs:F3}, prep={ResultA2.AvgMetaPrepMs:F3}], simZones={ResultA2.AvgSimZonesMs:F3}ms/f [units={ResultA2.AvgSimCheckUnitsMs:F2}, bld={ResultA2.AvgSimCheckBuildingsMs:F2}, tiles={ResultA2.AvgSimClearTilesMs:F2}, chunks={ResultA2.AvgSimClearChunksMs:F2}, isl={ResultA2.AvgSimIslandsMs:F2}], pop={ResultA2.AvgActorsCount:F0}, bld={ResultA2.AvgBuildingsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, metaChain={ResultA1.AvgMetaChainMs:F3}ms [obj={ResultA1.AvgMetaDirtyObjectsMs:F3}, units={ResultA1.AvgMetaDirtyUnitsMs:F3}, houses={ResultA1.AvgMetaHousesMs:F3}, prep={ResultA1.AvgMetaPrepMs:F3}], simZones={ResultA1.AvgSimZonesMs:F3}ms/f [units={ResultA1.AvgSimCheckUnitsMs:F2}, bld={ResultA1.AvgSimCheckBuildingsMs:F2}, tiles={ResultA1.AvgSimClearTilesMs:F2}, chunks={ResultA1.AvgSimClearChunksMs:F2}, isl={ResultA1.AvgSimIslandsMs:F2}], render=[minimap={ResultA1.AvgRedrawMiniMapMs:F3}, layers={ResultA1.AvgMapLayersDrawMs:F3}, qs={ResultA1.AvgQuantumSpritesMs:F3} (fam={ResultA1.AvgQsFamilyIconsMs:F3}, fav={ResultA1.AvgQsFavoriteItemsMs:F3})], pop={ResultA1.AvgActorsCount:F0}, bld={ResultA1.AvgBuildingsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, metaChain={ResultB.AvgMetaChainMs:F3}ms [obj={ResultB.AvgMetaDirtyObjectsMs:F3}, units={ResultB.AvgMetaDirtyUnitsMs:F3}, houses={ResultB.AvgMetaHousesMs:F3}, prep={ResultB.AvgMetaPrepMs:F3}], simZones={ResultB.AvgSimZonesMs:F3}ms/f [units={ResultB.AvgSimCheckUnitsMs:F2}, bld={ResultB.AvgSimCheckBuildingsMs:F2}, tiles={ResultB.AvgSimClearTilesMs:F2}, chunks={ResultB.AvgSimClearChunksMs:F2}, isl={ResultB.AvgSimIslandsMs:F2}], render=[minimap={ResultB.AvgRedrawMiniMapMs:F3}, layers={ResultB.AvgMapLayersDrawMs:F3}, qs={ResultB.AvgQuantumSpritesMs:F3} (fam={ResultB.AvgQsFamilyIconsMs:F3}, fav={ResultB.AvgQsFavoriteItemsMs:F3})], pop={ResultB.AvgActorsCount:F0}, bld={ResultB.AvgBuildingsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, metaChain={ResultA2.AvgMetaChainMs:F3}ms [obj={ResultA2.AvgMetaDirtyObjectsMs:F3}, units={ResultA2.AvgMetaDirtyUnitsMs:F3}, houses={ResultA2.AvgMetaHousesMs:F3}, prep={ResultA2.AvgMetaPrepMs:F3}], simZones={ResultA2.AvgSimZonesMs:F3}ms/f [units={ResultA2.AvgSimCheckUnitsMs:F2}, bld={ResultA2.AvgSimCheckBuildingsMs:F2}, tiles={ResultA2.AvgSimClearTilesMs:F2}, chunks={ResultA2.AvgSimClearChunksMs:F2}, isl={ResultA2.AvgSimIslandsMs:F2}], render=[minimap={ResultA2.AvgRedrawMiniMapMs:F3}, layers={ResultA2.AvgMapLayersDrawMs:F3}, qs={ResultA2.AvgQuantumSpritesMs:F3} (fam={ResultA2.AvgQsFamilyIconsMs:F3}, fav={ResultA2.AvgQsFavoriteItemsMs:F3})], pop={ResultA2.AvgActorsCount:F0}, bld={ResultA2.AvgBuildingsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
             sb.AppendLine($"Delta B vs avg(A1,A2): frame={frameDelta:+0.0;-0.0;0.0}% ({ResultB.AvgFrameMs - baseFrame:+0.00;-0.00;0.00}ms), actors={actorsDelta:+0.0;-0.0;0.0}%, norm={normDelta:+0.0;-0.0;0.0}%");
             sb.AppendLine($"Delta MetaChain: total={metaTotalDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMetaChainMs - baseMetaTotal:+0.000;-0.000;0.000}ms) | obj={metaObjDelta:+0.0;-0.0;0.0}%, units={metaUnitsDelta:+0.0;-0.0;0.0}%, houses={metaHousesDelta:+0.0;-0.0;0.0}%, prep={metaPrepDelta:+0.0;-0.0;0.0}%");
             sb.AppendLine($"Delta SimZones: total={simZonesDelta:+0.0;-0.0;0.0}% ({ResultB.AvgSimZonesMs - baseSimZones:+0.000;-0.000;0.000}ms/f) | units={simUnitsDelta:+0.0;-0.0;0.0}%, bld={simBldDelta:+0.0;-0.0;0.0}%, tiles={simTilesDelta:+0.0;-0.0;0.0}%, chunks={simChunksDelta:+0.0;-0.0;0.0}%, isl={simIslandsDelta:+0.0;-0.0;0.0}%");
+            sb.AppendLine($"Delta RenderPrep: minimap={redrawDelta:+0.0;-0.0;0.0}% ({ResultB.AvgRedrawMiniMapMs - baseRedraw:+0.000;-0.000;0.000}ms/f), layers={layersDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMapLayersDrawMs - baseLayers:+0.000;-0.000;0.000}ms/f), qs={qsDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQuantumSpritesMs - baseQs:+0.000;-0.000;0.000}ms/f) | fam={qsFamDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQsFamilyIconsMs - baseQsFam:+0.000;-0.000;0.000}ms/f), fav={qsFavDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQsFavoriteItemsMs - baseQsFav:+0.000;-0.000;0.000}ms/f)");
             if (popDriftWarn)
             {
                 sb.AppendLine("WARNING: Population drifted >10% across phases; rely primarily on normalized us/actor metric.");
@@ -393,6 +424,11 @@ namespace SmoothWorldBox.Diagnostics
             _sumSimClearTilesMs = 0.0;
             _sumSimClearChunksMs = 0.0;
             _sumSimIslandsMs = 0.0;
+            _sumRedrawMiniMapMs = 0.0;
+            _sumMapLayersDrawMs = 0.0;
+            _sumQuantumSpritesMs = 0.0;
+            _sumQsFamilyIconsMs = 0.0;
+            _sumQsFavoriteItemsMs = 0.0;
             _sumActorsCount = 0.0;
             _sumBuildingsCount = 0.0;
             _metricSamples = 0;

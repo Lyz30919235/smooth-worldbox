@@ -241,7 +241,7 @@ namespace SmoothWorldBox.Diagnostics
         public static string BuildReportText()
         {
             StringBuilder sb = new StringBuilder(4096);
-            sb.AppendLine("=== SmoothWorldBox v0.3 Diagnostic Report ===");
+            sb.AppendLine("=== SmoothWorldBox v0.4 Diagnostic Report ===");
             sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
             sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
@@ -270,6 +270,10 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"SimZonesUnits: par={Interlocked.Read(ref SimZonesUnitsPilot.ParallelRuns)} (last={SimZonesUnitsPilot.LastWallMs:F3}ms, units={SimZonesUnitsPilot.LastUnitsProcessed}, fb={Interlocked.Read(ref SimZonesUnitsPilot.SerialFallbacks)})");
             sb.AppendLine($"SimZonesClear: tilesPar={Interlocked.Read(ref SimZonesClearPilot.TileParallelRuns)} (last={SimZonesClearPilot.LastTileClearMs:F3}ms, fb={Interlocked.Read(ref SimZonesClearPilot.TileSerialFallbacks)}), chunksPar={Interlocked.Read(ref SimZonesClearPilot.ChunkParallelRuns)} (last={SimZonesClearPilot.LastChunkClearMs:F3}ms, fb={Interlocked.Read(ref SimZonesClearPilot.ChunkSerialFallbacks)})");
             sb.AppendLine($"SimZonesIslands: par={Interlocked.Read(ref SimZonesIslandsPilot.ParallelRuns)} (last={SimZonesIslandsPilot.LastWallMs:F3}ms, fb={Interlocked.Read(ref SimZonesIslandsPilot.SerialFallbacks)})");
+            sb.AppendLine($"MapEdgesRedraw: par={Interlocked.Read(ref MapEdgesRedrawPilot.ParallelRuns)} (last={MapEdgesRedrawPilot.LastWallMs:F3}ms, chunks={MapEdgesRedrawPilot.LastChunkCount}), serial={Interlocked.Read(ref MapEdgesRedrawPilot.SerialRuns)}, emptySkip={Interlocked.Read(ref MapEdgesRedrawPilot.EmptySkips)}");
+            sb.AppendLine($"MapUnitLayer: par={Interlocked.Read(ref MapUnitLayerPilot.ParallelRuns)} (last={MapUnitLayerPilot.LastWallMs:F3}ms, actors={MapUnitLayerPilot.LastActorsProcessed}, fb={Interlocked.Read(ref MapUnitLayerPilot.SerialFallbacks)})");
+            sb.AppendLine($"QsFamilyIcons: par={Interlocked.Read(ref QuantumFamilyIconsPilot.ParallelRuns)} (last={QuantumFamilyIconsPilot.LastWallMs:F3}ms, visible={QuantumFamilyIconsPilot.LastVisibleCount}, fb={Interlocked.Read(ref QuantumFamilyIconsPilot.SerialFallbacks)})");
+            sb.AppendLine($"QsFavoriteItems: par={Interlocked.Read(ref QuantumFavoriteItemsPilot.ParallelRuns)} (last={QuantumFavoriteItemsPilot.LastWallMs:F3}ms, fav={QuantumFavoriteItemsPilot.LastFavoriteCount}, fb={Interlocked.Read(ref QuantumFavoriteItemsPilot.SerialFallbacks)})");
 
             sb.AppendLine("--- Features & Conflict Status ---");
             FeatureRecord[] features = FeatureCircuitBreaker.GetSnapshot();
@@ -281,6 +285,7 @@ namespace SmoothWorldBox.Diagnostics
 
             AppendTopSection(sb, "game_total", 15);
             AppendTopSection(sb, "sim_zones", 15);
+            AppendTopSection(sb, "quantum_sprites", 10);
             AppendTopSection(sb, "actors", 25);
             AppendTopSection(sb, "buildings", 10);
             AppendTopSection(sb, "chunks", 10);
@@ -311,6 +316,7 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"Actors={GetActorCount()}, Buildings={GetBuildingCount()}");
             AppendTopSection(sb, "game_total", 15);
             AppendTopSection(sb, "sim_zones", 15);
+            AppendTopSection(sb, "quantum_sprites", 10);
             AppendTopSection(sb, "actors", 25);
             AppendTopSection(sb, "buildings", 10);
             AppendTopSection(sb, "chunks", 10);

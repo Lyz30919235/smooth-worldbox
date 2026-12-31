@@ -51,6 +51,22 @@ namespace SmoothWorldBox
                 FeatureCircuitBreaker.KeySimZonesIslands,
                 "SimZones Parallel Island Actors",
                 "空间索引岛屿单位并行重算");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyMapEdgesRedraw,
+                "Map Edges Redraw (Skip Empty + Parallel)",
+                "小地图边缘重绘加速（跳过空上传+并行）");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyMapUnitLayer,
+                "Minimap Unit Layer Parallel",
+                "小地图单位层像素并行计算");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyQsFamilyIcons,
+                "QuantumSprite Family Icons Parallel Filter",
+                "家族物种图标并行预筛");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyQsFavoriteItems,
+                "QuantumSprite Favorite Items Parallel Filter",
+                "收藏物品图标并行预筛");
 
             string folderPath = GetDeclaration()?.FolderPath;
             ModSettings.LoadFrom(GetConfig());
@@ -61,7 +77,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.3 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.4 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -83,6 +99,10 @@ namespace SmoothWorldBox
             SimZonesUnitsPilot.RegisterPatches(_harmonyGuard);
             SimZonesClearPilot.RegisterPatches(_harmonyGuard);
             SimZonesIslandsPilot.RegisterPatches(_harmonyGuard);
+            MapEdgesRedrawPilot.RegisterPatches(_harmonyGuard);
+            MapUnitLayerPilot.RegisterPatches(_harmonyGuard);
+            QuantumFamilyIconsPilot.RegisterPatches(_harmonyGuard);
+            QuantumFavoriteItemsPilot.RegisterPatches(_harmonyGuard);
             ConfigGuideButton.Install();
             SyncPilotStates();
 
@@ -122,6 +142,10 @@ namespace SmoothWorldBox
             SimZonesBuildingsPilot.ClearScratch();
             SimZonesUnitsPilot.ClearScratch();
             SimZonesIslandsPilot.ClearScratch();
+            MapEdgesRedrawPilot.ClearScratch();
+            MapUnitLayerPilot.ClearScratch();
+            QuantumFamilyIconsPilot.ClearScratch();
+            QuantumFavoriteItemsPilot.ClearScratch();
             PerfCollector.Shutdown();
             ConfigGuideButton.Uninstall();
             _harmonyGuard?.UnpatchAll();
@@ -159,6 +183,18 @@ namespace SmoothWorldBox
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeySimZonesIslands,
                 ModSettings.EnableSimZonesIslands ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyMapEdgesRedraw,
+                ModSettings.EnableMapEdgesRedraw ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyMapUnitLayer,
+                ModSettings.EnableMapUnitLayer ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyQsFamilyIcons,
+                ModSettings.EnableQsFamilyIcons ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyQsFavoriteItems,
+                ModSettings.EnableQsFavoriteItems ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
         }
     }
 }

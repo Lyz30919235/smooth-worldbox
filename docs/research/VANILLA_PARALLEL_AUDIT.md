@@ -259,3 +259,62 @@
    - **码头主线程安全回归**：全图 1,024 区块标脏触发 `SimZonesBuildingsPilot` 并行分支，实测 13 次 `Docks.hasOceanTiles()` 调用 **`offMainThread=0`**。
    - **多树木低人口防误触回归**：在 `buildings=24,149`、模拟 `units < MinParallelClearTiles` 下验证 `clearChunkObjects(false)` 正确回退串行（`par=0, fb=1`），`clearChunkObjects(true)` 允许并行（`par=1`）。
    - **复审后 6 号存档纯净版 A/B/A 回归**：`SimZones -75.1%`（`units -78.1% / bld -95.8% / tiles -74.8% / chunks -71.1% / isl -55.6%`）、`MetaChain -44.3%`、整帧均值 **`-17.0%`（`-6.18 ms`）**、P95 降 **`10.85 ms`**，全部 12 处补丁 `trips=0`。
+
+---
+
+## 9. v0.4 渲染准备层全量白箱画像、等价性与多轮实测（零玩法冲突）
+
+> 核验日期：`2027-01-01`；核验对象：在全部 v0.3 默认模块开启态下反编译审计 `WorldLayerEdges`、`UnitLayer`、`QuantumSpriteLibrary`、`CoreSystemManager<,>`、`MetaObject<TData>`、`ItemManager`、`FamilyManager` 及 `AllianceManager`，并在 6 号大人口存档与 14 号小人口存档执行只读压测与合成冲突探针。
+
+### 9.1 v0.3 开启后的全量剩余热点画像（6 号存档，`7,557` 人口 / `24,244` 建筑，`x5`，291 帧稳态）
+
+在全部 v0.3 默认模块开启态下，使用临时只读白箱探针（测试后已清除）拆解出以下零/极低 Mod 冲突的渲染准备层热点：
+1. **`WorldLayerEdges.redraw()`（`1.182 ms/f`）**：占 `redraw_mini_map`（`1.273 ms/f`）的 **93%**；`avgDirtyChunks=9.05`（展开 8 邻域后约 `45–80` 个区块），而 `edges.updatePixels` 仅占 `0.051 ms/f`（`world.updatePixels` 仅 `0.048 ms/f`），核心开销全在互不重叠 `chunk.tiles[]` 的纯 CPU `redrawTile`。
+2. **`UnitLayer.UpdateDirty()`（`0.866 ms/f`）**：`updatePixels` 仅 `0.035 ms/f`，核心开销全在串行遍历全图约 `7,557` 个 Actor 计算小地图像素颜色。
+3. **`QuantumSpriteManager`（`1.556 ms/f`）**：其中两项合计占 **`1.160 ms/f`**（比其余所有项之和还大 10 倍）：
+   - `family_species_icons`（`0.642 ms/f`）：全表遍历 `World.world.families` 并做可见性过滤与图标绘制；
+   - `favorites_items`（`0.518 ms/f`）：哪怕玩家 **0 件收藏物品**，依然每帧全扫上万件 `World.world.items`。
+4. **其余项**：`b6_update_ai`（`2.049 ms/f`）/`u5_curTileAction`（`1.581 ms/f`）/`b6_0_update_decision`（`0.445 ms/f`）属高冲突玩法禁区；`b3_findEnemyTarget`（`1.622 ms/f`，其中 `findEnemiesFrom` `0.974 ms/f`）留待后续专项评估。
+
+### 9.2 定向反编译并发避坑与 100% 比特级等价不变量
+
+- **`MetaObject<TData>.getColor()` 懒初始化竞态避坑**：反编译证实 `getColor()` 在 `_cached_color == null` 时会写字段；因此 `MapUnitLayerPilot` 先在主线程极速预热全部国家/文化/氏族/联盟的 `_cached_color`，工作线程仅读 `_cached_color`（若偶发 `null` 则置 `NeedsMainColor` 交回主线程计算），零跨线程写入。
+- **`Family.getActorAsset()` 懒缓存与 Unity 资源边界**：`family.getActorAsset()` 会延迟写入 `_cached_species`，`getSpriteIcon()` / `getSprite()` / `drawQuantumSprite()` 涉及 Unity 渲染状态；因此 `QuantumFamilyIconsPilot` 与 `QuantumFavoriteItemsPilot` 工作线程**仅做纯只读可见性预筛**，所有资产缓存与绘制均严格在主线程按原版顺序执行。
+- **`CoreSystemManager<,>` 容器语义对齐**：`FamilyManager` 与 `ItemManager` 继承自 `CoreSystemManager<,>`，不具备 `getSimpleList()`，须先在主线程调用 `checkLists()` 将 `_hashset` 同步至 `list`，再并行只读遍历 `list`，确保与原版 `foreach` 严格等价。
+- **零侵入收藏物品扫描**：`QuantumFavoriteItemsPilot` 不 Hook `Item.switchFavorite()`，因此兼容任何直接修改 `item.data.favorite` 的第三方 Mod。
+- **异常回退不丢脏块**：`MapEdgesRedrawPilot` 将 `chunksToRedraw.Clear()` 放在 `Parallel.For` 之后（紧接 `updatePixels()` 之前），极端异常熔断回退原版时不丢帧。
+
+### 9.3 逐像素 / 逐元素严格等价探针与 4 条子路径真机实测
+
+1. **严格等价探针（6 号存档冻结快照，`7,979` 单位 / `24,149` 建筑 / `1,024` 区块 / `1,143` 家族 / `8,801` 物品）**：
+   - `TEST_EDGES`（64 脏区块并行 + 空帧跳过）：`parDelta=1, emptySkipDelta=1, diffPixels=0, dirtyAfter=0, toRedrawAfter=0`。
+   - `TEST_UNIT_LAYER`：`parDelta=1, diffPixels=0, prevVanilla=7979, prevPilot=7979, diffPrevElems=0`。
+   - `TEST_QS_FAMILY_DELEGATE` / `TEST_QS_FAV_DELEGATE`（直接通过 `asset.draw_call` 静态委托触发，证实 Mono 下 Harmony Prefix 正常拦截已绑定静态委托）：`parDelta=1, diffSprites=0`；稳态压测中 `QsFamilyIcons` 正常绘制 `visible=1084–1103` 个家族图标。
+
+2. **6 号大人口存档单子路径隔离（`x5`，各 2 轮，其余 12 项关闭）**：
+   - 仅 `map_edges_redraw`：`redraw_mini_map` **`-64.1% / -64.8%`**（`-0.853 / -0.953 ms/f`），`par=277, serial=52`。
+   - 仅 `qs_favorite_items`：`favorites_items` **`-57.2% / -54.3%`**（`-0.289 / -0.260 ms/f`），`quantum_sprites` **`-21.9% / -18.8%`**，`par=539`。
+   - 仅 `map_unit_layer`：`map_layers_draw` **`-10.7% / -13.5%`**（`-0.168 / -0.206 ms/f`），`par=175`。
+   - 仅 `qs_family_icons`：`family_species_icons` **`-12.2% / -14.9%`**（`-0.068 / -0.084 ms/f`），`quantum_sprites` **`-4.3% / -8.2%`**，`par=608`。
+   - **全部 4 条子路径两轮均呈稳定显著正收益，全部留存（无淘汰项）。**
+
+3. **6 号大人口存档全默认模块叠加（3 轮，`1.5s` 预热 + `8.0s` 采样，`7,115–7,645` 人口 / `22,818–24,276` 建筑）**：
+
+| 轮次 | 整帧 A1 / B / A2 (ms) | 整帧 Delta | P95 A1 / B / A2 (ms) | `MetaChain` | `SimZones` | `RenderPrep`（`minimap / layers / qs / fam / fav`） |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| Round 1 | 32.03 / **26.69** / 34.38 | **`-19.6%` (`-6.51 ms`)** | 45.84 / **34.89** / 45.95 | `-45.1%` (`-2.203 ms`) | `-71.3%` (`-1.495 ms/f`) | `-65.5% / -10.2% / -25.3% / -22.5% / -50.2%` |
+| Round 2 | 34.88 / **28.58** / 35.99 | **`-19.4%` (`-6.86 ms`)** | 45.28 / **34.92** / 48.93 | `-53.6%` (`-3.544 ms`) | `-74.6%` (`-1.713 ms/f`) | `-68.5% / -15.4% / -28.8% / -25.4% / -52.3%` |
+| Round 3 | 35.60 / **31.03** / 36.94 | **`-14.4%` (`-5.24 ms`)** | 50.50 / **39.59** / 51.26 | `-49.9%` (`-3.485 ms`) | `-76.6%` (`-1.943 ms/f`) | `-60.9% / -6.0% / -28.6% / -24.8% / -54.9%` |
+| **三轮均值** | — | **`-17.8%` (`-6.20 ms`)** | **`-11.5 ms`** | **`-49.5%` (`-3.077 ms`)** | **`-74.2%` (`-1.717 ms/f`)** | **`-65.0% / -10.5% / -27.6% / -24.2% / -52.5%`** |
+
+4. **小人口（`<500`）防负优化回归（14 号存档，`x5`，2 轮，`30–44` 单位 / `2,090–2,243` 建筑）**：
+   - 帧时间稳定 `16.67 ms (60.0 FPS)`（`-0.1% / 0.0%`），零负优化；
+   - `MapUnitLayer`、`QsFamilyIcons`、`QsFavoriteItems` 及全部大人口阈值并行分支自动回退串行（`par=0`）；
+   - `adaptive_parallel`（`actors -21.4% / -28.0%`）、`sim_zones_buildings`（`-76.8% / -68.4%`）与 `map_edges_redraw`（`-5.9% / -6.1%`）持续提供正收益。
+
+5. **4 条 v0.4 子路径实机合成冲突探针（4/4 精准单子路径隔离通过）**：
+   - 探针打 `WorldLayerEdges.redrawTile`（Postfix）→ 仅 `map_edges_redraw: DegradedByConflict (patches=0)`，其余 11 个默认模块 `Active`；
+   - 探针打 `UnitLayer.clear`（Postfix）→ 仅 `map_unit_layer: DegradedByConflict (patches=0)`，其余 11 个默认模块 `Active`；
+   - 探针打 `Family.getActorAsset`（Postfix）→ 仅 `qs_family_icons: DegradedByConflict (patches=0)`，其余 11 个默认模块 `Active`；
+   - 探针打 `Item.getActor`（Postfix）→ 仅 `qs_favorite_items: DegradedByConflict (patches=0)`，其余 11 个默认模块 `Active`。
+   - 全部 12 个默认启用模块正常态共 16 处补丁、`trips=0`，`Player.log` 零 SmoothWorldBox 异常/警告。

@@ -10,7 +10,7 @@ namespace SmoothWorldBox.Diagnostics
 {
     public static class DiagnosticWindow
     {
-        private static readonly string[] BenchGroups = { "actors", "game_total", "sim_zones", "buildings", "chunks" };
+        private static readonly string[] BenchGroups = { "actors", "game_total", "sim_zones", "quantum_sprites", "buildings", "chunks" };
 
         private static bool _visible;
         private static Rect _windowRect = new Rect(24f, 64f, 540f, 440f);
@@ -162,6 +162,10 @@ namespace SmoothWorldBox.Diagnostics
             GUILayout.Label($"[sim_zones_units] par={Interlocked.Read(ref SimZonesUnitsPilot.ParallelRuns)} ({SimZonesUnitsPilot.LastWallMs:F3}ms, units={SimZonesUnitsPilot.LastUnitsProcessed}, fb={Interlocked.Read(ref SimZonesUnitsPilot.SerialFallbacks)})");
             GUILayout.Label($"[sim_zones_clear] tiles={Interlocked.Read(ref SimZonesClearPilot.TileParallelRuns)} ({SimZonesClearPilot.LastTileClearMs:F3}ms) | chunks={Interlocked.Read(ref SimZonesClearPilot.ChunkParallelRuns)} ({SimZonesClearPilot.LastChunkClearMs:F3}ms)");
             GUILayout.Label($"[sim_zones_islands] par={Interlocked.Read(ref SimZonesIslandsPilot.ParallelRuns)} ({SimZonesIslandsPilot.LastWallMs:F3}ms, fb={Interlocked.Read(ref SimZonesIslandsPilot.SerialFallbacks)})");
+            GUILayout.Label($"[map_edges_redraw] par={Interlocked.Read(ref MapEdgesRedrawPilot.ParallelRuns)} ({MapEdgesRedrawPilot.LastWallMs:F3}ms, chunks={MapEdgesRedrawPilot.LastChunkCount}) | ser={Interlocked.Read(ref MapEdgesRedrawPilot.SerialRuns)} | skip={Interlocked.Read(ref MapEdgesRedrawPilot.EmptySkips)}");
+            GUILayout.Label($"[map_unit_layer] par={Interlocked.Read(ref MapUnitLayerPilot.ParallelRuns)} ({MapUnitLayerPilot.LastWallMs:F3}ms, actors={MapUnitLayerPilot.LastActorsProcessed})");
+            GUILayout.Label($"[qs_family_icons] par={Interlocked.Read(ref QuantumFamilyIconsPilot.ParallelRuns)} ({QuantumFamilyIconsPilot.LastWallMs:F3}ms, vis={QuantumFamilyIconsPilot.LastVisibleCount})");
+            GUILayout.Label($"[qs_favorite_items] par={Interlocked.Read(ref QuantumFavoriteItemsPilot.ParallelRuns)} ({QuantumFavoriteItemsPilot.LastWallMs:F3}ms, fav={QuantumFavoriteItemsPilot.LastFavoriteCount})");
         }
 
         private static void DrawHotspotsTab(bool zh)
@@ -278,6 +282,36 @@ namespace SmoothWorldBox.Diagnostics
             ModSettings.EnableSimZonesIslands = GUILayout.Toggle(
                 ModSettings.EnableSimZonesIslands,
                 zh ? "空间索引岛屿单位并行重算 (sim_zones_islands)" : "SimZones Parallel Island Actors (sim_zones_islands)");
+
+            GUILayout.Space(6f);
+            GUILayout.Label(zh ? "--- 渲染准备层子路径 (RenderingPrep 1:1 开关) ---" : "--- Rendering Prep Sub-Paths (1:1 Toggles) ---");
+
+            ModSettings.EnableMapEdgesRedraw = GUILayout.Toggle(
+                ModSettings.EnableMapEdgesRedraw,
+                zh ? "小地图边缘重绘加速 (map_edges_redraw)" : "Minimap Edges Redraw (map_edges_redraw)");
+            GUILayout.Label($"{(zh ? "边缘并行最小区块阈值" : "Min Parallel Edge Chunks")}: {ModSettings.MinParallelEdgeChunks}");
+            ModSettings.MinParallelEdgeChunks = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelEdgeChunks, 4f, 256f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableMapUnitLayer = GUILayout.Toggle(
+                ModSettings.EnableMapUnitLayer,
+                zh ? "小地图单位层像素并行 (map_unit_layer)" : "Minimap Unit Layer Parallel (map_unit_layer)");
+            GUILayout.Label($"{(zh ? "单位层并行最小人口阈值" : "Min Parallel UnitLayer Actors")}: {ModSettings.MinParallelUnitLayerActors}");
+            ModSettings.MinParallelUnitLayerActors = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelUnitLayerActors, 256f, 8192f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableQsFamilyIcons = GUILayout.Toggle(
+                ModSettings.EnableQsFamilyIcons,
+                zh ? "家族物种图标并行预筛 (qs_family_icons)" : "Family Species Icons Filter (qs_family_icons)");
+            GUILayout.Label($"{(zh ? "家族图标并行最小数量" : "Min Parallel Families")}: {ModSettings.MinParallelFamilies}");
+            ModSettings.MinParallelFamilies = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelFamilies, 64f, 4096f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableQsFavoriteItems = GUILayout.Toggle(
+                ModSettings.EnableQsFavoriteItems,
+                zh ? "收藏物品图标并行预筛 (qs_favorite_items)" : "Favorite Items Filter (qs_favorite_items)");
+            GUILayout.Label($"{(zh ? "收藏物品并行最小数量" : "Min Parallel Favorite Items")}: {ModSettings.MinParallelFavoriteItems}");
+            ModSettings.MinParallelFavoriteItems = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelFavoriteItems, 128f, 8192f));
         }
 
         private static void DrawBenchmarkTab(bool zh)

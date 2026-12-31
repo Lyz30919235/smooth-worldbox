@@ -64,8 +64,16 @@
   3. **全开关使用说明与配置面板浏览器按钮**：在仓库内提供 [../USER_GUIDE.md](../USER_GUIDE.md)，并随 Mod 打包自包含离线网页 `guide.html`（无外网依赖、不含隐私路径）；通过 `ConfigGuideButton` 在 NML `ModConfigureWindow`（仅限 SmoothWorldBox 自身配置页）顶部与 F10 诊断窗口底部提供点击直接调用系统浏览器打开使用说明页面的按钮。
 - **影响范围**：SmoothWorldBox v0.3 模块架构、`default_config.json`、`Locales/`、`scripts/package_mod.sh` 与用户文档体系。
 
+### `DEC-010`：SmoothWorldBox v0.4 切入零玩法冲突渲染准备层（`RenderingPrep` 四子路径）
+- **日期**：`2027-01-01`
+- **来源**：全自动 `/goal` 阶段基于 v0.3 开启态白箱画像与定向反编译实证（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#9-v04-渲染准备层全量白箱画像等价性与多轮实测零玩法冲突)）
+- **决定**：
+  1. 在不触碰任何玩法 AI 与单位行为逻辑的前提下，按 1:1 独立开关与独立 `HarmonyGuard` 冲突降级原则新增 `RenderingPrep` 分组 4 条比特级等价子路径：`map_edges_redraw`（`WorldLayerEdges.redraw` 空上传跳过 + 区块并行）、`map_unit_layer`（`UnitLayer.UpdateDirty` 像素并行 + 主线程预热 `_cached_color` 有序提交）、`qs_family_icons`（`family_species_icons` 只读并行预筛）、`qs_favorite_items`（`favorites_items` 零侵入只读并行预筛）。
+  2. 严格保留所有 Unity 纹理上传、精灵绘制、`Family.getActorAsset()` 懒缓存及 `MetaObject.getColor()` 懒初始化在主线程执行；4 条子路径在单路隔离与 3 轮全默认叠加压测中均取得稳定显著正收益，全部留存。
+- **影响范围**：SmoothWorldBox v0.4 模块架构、`default_config.json`、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）
 
-- **v0.4 方向候选**：待用户确认是否继续探索主线程预热 + 线程局部只读索敌的 `b3_findEnemyTarget`（`~1.2–1.4 ms`），或进一步做真实多第三方 0.51.x 玩法 Mod 组合的长时联调。
+- **v0.5 方向候选**：待用户确认是否继续探索主线程预热 + 线程局部只读索敌的 `b3_findEnemyTarget`（`~1.62 ms/f`），或进一步做真实多第三方 0.51.x 玩法 Mod 组合的长时联调与 `>15,000` 超大人口回归。

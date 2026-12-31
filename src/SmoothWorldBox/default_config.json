@@ -136,5 +136,63 @@
       "BoolVal": true,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnSimZonesIslandsChanged"
     }
+  ],
+  "RenderingPrep": [
+    {
+      "Id": "swb_enable_map_edges_redraw",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMapEdgesRedrawChanged"
+    },
+    {
+      "Id": "swb_min_parallel_edge_chunks",
+      "Type": "INT_SLIDER",
+      "IntVal": 16,
+      "MinIntVal": 4,
+      "MaxIntVal": 256,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelEdgeChunksChanged"
+    },
+    {
+      "Id": "swb_enable_map_unit_layer",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMapUnitLayerChanged"
+    },
+    {
+      "Id": "swb_min_parallel_unit_layer_actors",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelUnitLayerActorsChanged"
+    },
+    {
+      "Id": "swb_enable_qs_family_icons",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnQsFamilyIconsChanged"
+    },
+    {
+      "Id": "swb_min_parallel_families",
+      "Type": "INT_SLIDER",
+      "IntVal": 256,
+      "MinIntVal": 64,
+      "MaxIntVal": 4096,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelFamiliesChanged"
+    },
+    {
+      "Id": "swb_enable_qs_favorite_items",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnQsFavoriteItemsChanged"
+    },
+    {
+      "Id": "swb_min_parallel_favorite_items",
+      "Type": "INT_SLIDER",
+      "IntVal": 512,
+      "MinIntVal": 128,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelFavoriteItemsChanged"
+    }
   ]
 }

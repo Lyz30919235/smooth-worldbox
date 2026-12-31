@@ -34,6 +34,18 @@ namespace SmoothWorldBox.Core
 
         public static bool EnableSimZonesIslands = true;
 
+        public static bool EnableMapEdgesRedraw = true;
+        public static int MinParallelEdgeChunks = 16;
+
+        public static bool EnableMapUnitLayer = true;
+        public static int MinParallelUnitLayerActors = 1024;
+
+        public static bool EnableQsFamilyIcons = true;
+        public static int MinParallelFamilies = 256;
+
+        public static bool EnableQsFavoriteItems = true;
+        public static int MinParallelFavoriteItems = 512;
+
         // Temporary override used strictly by BenchmarkRunner A/B/A phases.
         public static bool BenchmarkOverrideActive;
         public static bool BenchmarkPilotsEnabled;
@@ -64,6 +76,18 @@ namespace SmoothWorldBox.Core
 
         public static bool EffectiveSimZonesIslands =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableSimZonesIslands) : EnableSimZonesIslands;
+
+        public static bool EffectiveMapEdgesRedraw =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMapEdgesRedraw) : EnableMapEdgesRedraw;
+
+        public static bool EffectiveMapUnitLayer =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMapUnitLayer) : EnableMapUnitLayer;
+
+        public static bool EffectiveQsFamilyIcons =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableQsFamilyIcons) : EnableQsFamilyIcons;
+
+        public static bool EffectiveQsFavoriteItems =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableQsFavoriteItems) : EnableQsFavoriteItems;
 
         public static void LoadFrom(ModConfig config)
         {
@@ -100,6 +124,18 @@ namespace SmoothWorldBox.Core
             MinParallelClearTiles = ClampInt(ReadInt(config, "SimZones", "swb_min_parallel_clear_tiles", MinParallelClearTiles), 256, 8192);
 
             EnableSimZonesIslands = ReadBool(config, "SimZones", "swb_enable_sim_zones_islands", EnableSimZonesIslands);
+
+            EnableMapEdgesRedraw = ReadBool(config, "RenderingPrep", "swb_enable_map_edges_redraw", EnableMapEdgesRedraw);
+            MinParallelEdgeChunks = ClampInt(ReadInt(config, "RenderingPrep", "swb_min_parallel_edge_chunks", MinParallelEdgeChunks), 4, 256);
+
+            EnableMapUnitLayer = ReadBool(config, "RenderingPrep", "swb_enable_map_unit_layer", EnableMapUnitLayer);
+            MinParallelUnitLayerActors = ClampInt(ReadInt(config, "RenderingPrep", "swb_min_parallel_unit_layer_actors", MinParallelUnitLayerActors), 256, 8192);
+
+            EnableQsFamilyIcons = ReadBool(config, "RenderingPrep", "swb_enable_qs_family_icons", EnableQsFamilyIcons);
+            MinParallelFamilies = ClampInt(ReadInt(config, "RenderingPrep", "swb_min_parallel_families", MinParallelFamilies), 64, 4096);
+
+            EnableQsFavoriteItems = ReadBool(config, "RenderingPrep", "swb_enable_qs_favorite_items", EnableQsFavoriteItems);
+            MinParallelFavoriteItems = ClampInt(ReadInt(config, "RenderingPrep", "swb_min_parallel_favorite_items", MinParallelFavoriteItems), 128, 8192);
         }
 
         public static void OnUseChineseUiChanged(bool value) => UseChineseUI = value;
@@ -121,6 +157,14 @@ namespace SmoothWorldBox.Core
         public static void OnSimZonesClearChanged(bool value) => EnableSimZonesClear = value;
         public static void OnMinParallelClearTilesChanged(int value) => MinParallelClearTiles = ClampInt(value, 256, 8192);
         public static void OnSimZonesIslandsChanged(bool value) => EnableSimZonesIslands = value;
+        public static void OnMapEdgesRedrawChanged(bool value) => EnableMapEdgesRedraw = value;
+        public static void OnMinParallelEdgeChunksChanged(int value) => MinParallelEdgeChunks = ClampInt(value, 4, 256);
+        public static void OnMapUnitLayerChanged(bool value) => EnableMapUnitLayer = value;
+        public static void OnMinParallelUnitLayerActorsChanged(int value) => MinParallelUnitLayerActors = ClampInt(value, 256, 8192);
+        public static void OnQsFamilyIconsChanged(bool value) => EnableQsFamilyIcons = value;
+        public static void OnMinParallelFamiliesChanged(int value) => MinParallelFamilies = ClampInt(value, 64, 4096);
+        public static void OnQsFavoriteItemsChanged(bool value) => EnableQsFavoriteItems = value;
+        public static void OnMinParallelFavoriteItemsChanged(int value) => MinParallelFavoriteItems = ClampInt(value, 128, 8192);
 
         public static int ClampInt(int value, int min, int max)
         {

@@ -35,6 +35,10 @@ namespace SmoothWorldBox.Core
         public const string KeySimZonesUnits = "sim_zones_units";
         public const string KeySimZonesClear = "sim_zones_clear";
         public const string KeySimZonesIslands = "sim_zones_islands";
+        public const string KeyMapEdgesRedraw = "map_edges_redraw";
+        public const string KeyMapUnitLayer = "map_unit_layer";
+        public const string KeyQsFamilyIcons = "qs_family_icons";
+        public const string KeyQsFavoriteItems = "qs_favorite_items";
 
         private static readonly object SyncLock = new object();
         private static readonly Dictionary<string, FeatureRecord> Records = new Dictionary<string, FeatureRecord>();
