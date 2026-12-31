@@ -16,5 +16,13 @@
   "swb_enable_region_path_cache": "RegionPath Zero-Alloc Cache",
   "swb_enable_region_path_cache_description": "Replace string key concatenation and 1000-entry full clears with a bounded long-key cache.",
   "swb_region_path_cache_cap": "RegionPath Cache Capacity",
-  "swb_region_path_cache_cap_description": "Maximum cached region paths per RegionPathFinder before FIFO eviction."
+  "swb_region_path_cache_cap_description": "Maximum cached region paths per RegionPathFinder before FIFO eviction.",
+  "swb_enable_meta_dirty_buildings": "Parallel Meta Dirty Buildings",
+  "swb_enable_meta_dirty_buildings_description": "Parallelize CityManager and WildKingdomsManager dirty building rebuilds with main-thread commit.",
+  "swb_min_parallel_cities": "Min Parallel Cities",
+  "swb_min_parallel_cities_description": "Minimum city count before parallelizing CityManager.updateDirtyBuildings.",
+  "swb_enable_meta_units_and_houses": "Parallel Meta Units & Houses",
+  "swb_enable_meta_units_and_houses_description": "Parallelize read-only scans for checkEventHouses, prepareForMetaChecks, and compact dirty unit checks.",
+  "swb_min_parallel_meta_actors": "Min Parallel Meta Actors",
+  "swb_min_parallel_meta_actors_description": "Minimum actor count before parallelizing meta house/prep scans."
 }

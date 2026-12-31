@@ -16,5 +16,13 @@
   "swb_enable_region_path_cache": "区域寻路零分配缓存",
   "swb_enable_region_path_cache_description": "用 64 位复合键与有界淘汰替代字符串拼接键和 1000 条整表清空抖动。",
   "swb_region_path_cache_cap": "区域寻路缓存上限",
-  "swb_region_path_cache_cap_description": "每个 RegionPathFinder 实例的最大缓存条数（超出后 FIFO 淘汰）。"
+  "swb_region_path_cache_cap_description": "每个 RegionPathFinder 实例的最大缓存条数（超出后 FIFO 淘汰）。",
+  "swb_enable_meta_dirty_buildings": "元对象脏建筑并行重建",
+  "swb_enable_meta_dirty_buildings_description": "将 CityManager 与 WildKingdomsManager 的脏建筑列表重建改为多核并行 + 主线程统一提交。",
+  "swb_min_parallel_cities": "并行城市最小阈值",
+  "swb_min_parallel_cities_description": "城市数量达到该值后才并行重建城市建筑列表。",
+  "swb_enable_meta_units_and_houses": "元对象单位与住房并行检查",
+  "swb_enable_meta_units_and_houses_description": "将住房引用扫描、元对象单位分桶和紧凑脏单位检查改为多核并行 + 主线程提交。",
+  "swb_min_parallel_meta_actors": "元对象并行最小人口阈值",
+  "swb_min_parallel_meta_actors_description": "世界人口达到该值后才对住房引用和单位分桶启用并行扫描。"
 }

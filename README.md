@@ -6,12 +6,12 @@
 
 ## 当前状态
 
-- **已完成**：竞品调研与创新性评估、原版 `0.51.x` 并行管线定向反编译审计、本地 Steam 参考程序集同步（`game_refs/`，已被 `.gitignore` 隔离）、用户态 `.NET 8 SDK` + `ilspycmd` 安装、**MIT** 开源协议落地、`SmoothWorldBox v0.1` 源码实现与离线 `dotnet build -c Release` 零警告通过（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
-- **验证中 / 待完成**：实机加载验证、大人口存档 A/B/A 压测热点采集与 GitHub 远端推送认证。
+- **已完成**：原版 `0.51.2` 并行管线与元对象脏检查链反编译审计、MIT 开源协议落地、**SmoothWorldBox v0.2** 源码实现与离线 `dotnet build -c Release` 零警告通过，以及在本地约 8,000 人口大存档（`x5` 倍速，只读 + SaveGuard）上完成 3 组 7 轮单模块隔离与叠加 A/B/A 实机压测（稳态整帧 `-8.2% ~ -10.2%`、元对象链 `-38.5% ~ -43.5%`、零异常零熔断，详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **下一步**：补充小/超大人口档位及多第三方 Mod 共存联调，并评估 v0.3 候选热点（`sim_zones`、`cities`、`b3_findEnemyTarget`）。
 
-## 目标运行环境（规划）
+## 目标运行环境
 
-- 游戏：Steam 版 *WorldBox - God Simulator*（`0.51.x`，具体小版本号待核实，详见 [docs/context/MAP.md](docs/context/MAP.md)）
+- 游戏：Steam 版 *WorldBox - God Simulator*（已核实 `0.51.2` / Build `19962337`，详见 [docs/context/MAP.md](docs/context/MAP.md)）
 - 模组加载器：NeoModLoader（`1.2.0.1` / `0.51.+`）
 - 引擎：Unity `2022.3.60f1`（Mono 运行时）
 

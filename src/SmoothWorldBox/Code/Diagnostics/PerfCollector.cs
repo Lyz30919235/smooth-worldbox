@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using SmoothWorldBox.Core;
+using SmoothWorldBox.Pilots;
 using UnityEngine;
 
 namespace SmoothWorldBox.Diagnostics
@@ -191,6 +192,12 @@ namespace SmoothWorldBox.Diagnostics
             return sec < 0.0 ? 0.0 : sec * 1000.0;
         }
 
+        public static double GetBenchLatestMs(string id, string groupId)
+        {
+            double sec = Bench.getBenchResultAsDouble(id, groupId, pAverage: false);
+            return sec < 0.0 ? 0.0 : sec * 1000.0;
+        }
+
         public static List<BenchEntrySnapshot> GetTopEntries(string groupId, int limit)
         {
             List<BenchEntrySnapshot> list = new List<BenchEntrySnapshot>();
@@ -233,8 +240,8 @@ namespace SmoothWorldBox.Diagnostics
 
         public static string BuildReportText()
         {
-            StringBuilder sb = new StringBuilder(2048);
-            sb.AppendLine("=== SmoothWorldBox v0.1 Diagnostic Report ===");
+            StringBuilder sb = new StringBuilder(4096);
+            sb.AppendLine("=== SmoothWorldBox v0.2 Diagnostic Report ===");
             sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
             sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
@@ -257,6 +264,8 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"Telemetry [actors]: parallelWall={at.LastParallelWallMs:F3} ms, apply={at.LastApplyResultsMs:F3} ms, batches={at.LastBatchCount}, parallelRuns={at.ParallelRuns}, serialFallback={at.SerialFallbackRuns}");
             sb.AppendLine($"Telemetry [buildings]: parallelWall={bt.LastParallelWallMs:F3} ms, apply={bt.LastApplyResultsMs:F3} ms, batches={bt.LastBatchCount}, parallelRuns={bt.ParallelRuns}, serialFallback={bt.SerialFallbackRuns}");
             sb.AppendLine($"RegionPathCache: hits={Interlocked.Read(ref RegionCacheHits)}, misses={Interlocked.Read(ref RegionCacheMisses)}, evictions={Interlocked.Read(ref RegionCacheEvictions)}");
+            sb.AppendLine($"MetaDirtyBuildings: cityPar={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityParallelRuns)} (last={MetaDirtyBuildingsParallel.LastCityWallMs:F3}ms, fixes={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityDeferredKingdomFixes)}, fb={Interlocked.Read(ref MetaDirtyBuildingsParallel.CitySerialFallbacks)}), wildPar={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildParallelRuns)} (last={MetaDirtyBuildingsParallel.LastWildWallMs:F3}ms, fb={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildSerialFallbacks)})");
+            sb.AppendLine($"MetaUnitsAndHouses: housesPar={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesParallelRuns)} (last={MetaUnitsAndHousesParallel.LastHousesWallMs:F3}ms, fb={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesSerialFallbacks)}), prepPar={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepParallelRuns)} (last={MetaUnitsAndHousesParallel.LastPrepWallMs:F3}ms, fb={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepSerialFallbacks)}), dirtyUnitsPar={Interlocked.Read(ref MetaUnitsAndHousesParallel.DirtyUnitsParallelRuns)}/ser={Interlocked.Read(ref MetaUnitsAndHousesParallel.DirtyUnitsSerialRuns)} (last={MetaUnitsAndHousesParallel.LastDirtyUnitsWallMs:F3}ms)");
 
             sb.AppendLine("--- Features & Conflict Status ---");
             FeatureRecord[] features = FeatureCircuitBreaker.GetSnapshot();
@@ -274,6 +283,11 @@ namespace SmoothWorldBox.Diagnostics
             if (!string.IsNullOrEmpty(BenchmarkRunner.BaselineHotspotsText))
             {
                 sb.AppendLine(BenchmarkRunner.BaselineHotspotsText);
+            }
+
+            if (!string.IsNullOrEmpty(BenchmarkRunner.PilotsHotspotsText))
+            {
+                sb.AppendLine(BenchmarkRunner.PilotsHotspotsText);
             }
 
             if (BenchmarkRunner.LastSummary != null)

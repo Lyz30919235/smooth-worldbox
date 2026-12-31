@@ -46,8 +46,17 @@
 - **决定**：采用 **MIT** 开源许可证（见根目录 [../../LICENSE](../../LICENSE)）；NML `GUID` 固定为 `smooth_worldbox`；允许直接将 `SmoothWorldBox v0.1` 部署至本地 Steam `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox` 并检查实机加载日志。
 - **影响范围**：仓库开源授权、`mod.json` 声明及实机验证流程。
 
+### `DEC-008`：SmoothWorldBox v0.2 切入元对象脏检查链并增强伴随方法冲突扫描
+- **日期**：`2026-12-31`
+- **来源**：v0.1 实机热点基线与 v0.2 定向反编译实证（见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#7-v02-定向反编译审计与多轮对照实测元对象脏检查链)）
+- **决定**：
+  1. v0.2 优先落地两个低冲突、可独立开关的并行模块：`meta_dirty_buildings`（`CityManager` + `WildKingdomsManager` 脏建筑重建）与 `meta_units_and_houses`（`MapBox.checkEventHouses` + `ActorManager.prepareForMetaChecks` + `MapBox.checkDirtyUnits`），均采用“只读/分片并行 + 主线程确定顺序提交”。
+  2. 扩展 `HarmonyGuard` 增加伴随方法（如 `City.listBuilding`、`Building.setKingdomCiv`、`Actor.checkHomeBuilding` 等）外部补丁检测，发现任何外部 Prefix/Postfix/Transpiler 即整模块降级主线程原版执行。
+  3. 暂缓并行化 `b3_findEnemyTarget`（静态 `EnemiesFinder` 池与非线程安全 `Randy`）和 `u10_checkSmoothMovement`（`x5` 倍速下跨格进入 `updatePathMovement` 比例高），留待 v0.3 进一步评估。
+- **影响范围**：v0.2 模组架构、默认配置项、F10 诊断与多轮 A/B/A 基准验证体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）
 
-- 当前无待决基础选项；`v0.2` 首个高收益并行子系统选型待 `v0.1` 实机 A/B/A 热点报告出炉后提交决策。
+- **v0.3 方向候选**：待用户确认是否继续探索 `sim_zones`（`~1.5 ms`）、`cities`（`~1.2 ms`）或设计主线程预热 + 线程局部只读索敌的 `b3_findEnemyTarget` 优化。

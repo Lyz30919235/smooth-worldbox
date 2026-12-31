@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-**SmoothWorldBox**（开源，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.x + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前处于**已完成调研与反编译审计、v0.1 技术方案待审批阶段**（尚未进入 C# 模组代码实现与实机压测）。
+**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.2**（元对象脏检查链并行化）代码实现、离线 Release 零警告构建与大人口存档多轮 A/B/A 实机验证。
 
 > **说明**：本索引是**条件路由，不是必读清单**。请仅按当前任务需要读取对应文件及具体章节。
 

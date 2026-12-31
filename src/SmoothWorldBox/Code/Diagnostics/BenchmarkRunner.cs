@@ -26,7 +26,13 @@ namespace SmoothWorldBox.Diagnostics
         public float P99FrameMs;
         public double AvgActorsMs;
         public double AvgBuildingsMs;
+        public double AvgMetaDirtyObjectsMs;
+        public double AvgMetaDirtyUnitsMs;
+        public double AvgMetaHousesMs;
+        public double AvgMetaPrepMs;
+        public double AvgMetaChainMs => AvgMetaDirtyObjectsMs + AvgMetaDirtyUnitsMs + AvgMetaHousesMs + AvgMetaPrepMs;
         public double AvgActorsCount;
+        public double AvgBuildingsCount;
         public double UsPerActorPerTick;
         public int SampleFrames;
     }
@@ -41,7 +47,12 @@ namespace SmoothWorldBox.Diagnostics
         private static readonly List<float> CurrentFrames = new List<float>(1024);
         private static double _sumActorsMs;
         private static double _sumBuildingsMs;
+        private static double _sumMetaDirtyObjectsMs;
+        private static double _sumMetaDirtyUnitsMs;
+        private static double _sumMetaHousesMs;
+        private static double _sumMetaPrepMs;
         private static double _sumActorsCount;
+        private static double _sumBuildingsCount;
         private static int _metricSamples;
         private static float _phaseTimer;
         private static bool _benchAcquired;
@@ -53,6 +64,7 @@ namespace SmoothWorldBox.Diagnostics
         public static PhaseResult ResultA2 { get; private set; }
         public static string LastSummary { get; private set; }
         public static string BaselineHotspotsText { get; private set; }
+        public static string PilotsHotspotsText { get; private set; }
 
         public static bool IsRunning =>
             Phase != BenchmarkPhase.Idle && Phase != BenchmarkPhase.Completed;
@@ -65,6 +77,7 @@ namespace SmoothWorldBox.Diagnostics
             _warmupSeconds = DefaultWarmupSeconds;
             _measureSeconds = DefaultMeasureSeconds;
             BaselineHotspotsText = null;
+            PilotsHotspotsText = null;
             ClearAccumulators();
         }
 
@@ -87,6 +100,7 @@ namespace SmoothWorldBox.Diagnostics
             ResultA2 = null;
             LastSummary = null;
             BaselineHotspotsText = null;
+            PilotsHotspotsText = null;
             ClearAccumulators();
 
             if (!_benchAcquired)
@@ -143,9 +157,14 @@ namespace SmoothWorldBox.Diagnostics
                     CurrentFrames.Add(ms);
                 }
 
-                _sumActorsMs += PerfCollector.GetBenchAverageMs("actors", "game_total");
-                _sumBuildingsMs += PerfCollector.GetBenchAverageMs("buildings", "game_total");
+                _sumActorsMs += PerfCollector.GetBenchLatestMs("actors", "game_total");
+                _sumBuildingsMs += PerfCollector.GetBenchLatestMs("buildings", "game_total");
+                _sumMetaDirtyObjectsMs += PerfCollector.GetBenchLatestMs("check_dirty_meta_objects", "game_total");
+                _sumMetaDirtyUnitsMs += PerfCollector.GetBenchLatestMs("check_dirty_meta_units", "game_total");
+                _sumMetaHousesMs += PerfCollector.GetBenchLatestMs("check_references_houses", "game_total");
+                _sumMetaPrepMs += PerfCollector.GetBenchLatestMs("prepare_for_meta_checks", "game_total");
                 _sumActorsCount += PerfCollector.GetActorCount();
+                _sumBuildingsCount += PerfCollector.GetBuildingCount();
                 _metricSamples++;
             }
 
@@ -174,6 +193,7 @@ namespace SmoothWorldBox.Diagnostics
                     break;
                 case BenchmarkPhase.BMeasure:
                     ResultB = FinalizePhase("B (Pilots)");
+                    PilotsHotspotsText = PerfCollector.BuildHotspotsSnapshotText("B Pilots Active Hotspots");
                     EnterPhase(BenchmarkPhase.A2Warmup);
                     break;
                 case BenchmarkPhase.A2Warmup:
@@ -238,7 +258,12 @@ namespace SmoothWorldBox.Diagnostics
             {
                 res.AvgActorsMs = _sumActorsMs / _metricSamples;
                 res.AvgBuildingsMs = _sumBuildingsMs / _metricSamples;
+                res.AvgMetaDirtyObjectsMs = _sumMetaDirtyObjectsMs / _metricSamples;
+                res.AvgMetaDirtyUnitsMs = _sumMetaDirtyUnitsMs / _metricSamples;
+                res.AvgMetaHousesMs = _sumMetaHousesMs / _metricSamples;
+                res.AvgMetaPrepMs = _sumMetaPrepMs / _metricSamples;
                 res.AvgActorsCount = _sumActorsCount / _metricSamples;
+                res.AvgBuildingsCount = _sumBuildingsCount / _metricSamples;
                 res.UsPerActorPerTick = res.AvgActorsCount > 0.5
                     ? (res.AvgActorsMs * 1000.0 / res.AvgActorsCount)
                     : 0.0;
@@ -257,19 +282,31 @@ namespace SmoothWorldBox.Diagnostics
             double baseFrame = (ResultA1.AvgFrameMs + ResultA2.AvgFrameMs) * 0.5;
             double baseActors = (ResultA1.AvgActorsMs + ResultA2.AvgActorsMs) * 0.5;
             double baseNorm = (ResultA1.UsPerActorPerTick + ResultA2.UsPerActorPerTick) * 0.5;
+            double baseMetaTotal = (ResultA1.AvgMetaChainMs + ResultA2.AvgMetaChainMs) * 0.5;
+            double baseMetaObj = (ResultA1.AvgMetaDirtyObjectsMs + ResultA2.AvgMetaDirtyObjectsMs) * 0.5;
+            double baseMetaUnits = (ResultA1.AvgMetaDirtyUnitsMs + ResultA2.AvgMetaDirtyUnitsMs) * 0.5;
+            double baseMetaHouses = (ResultA1.AvgMetaHousesMs + ResultA2.AvgMetaHousesMs) * 0.5;
+            double baseMetaPrep = (ResultA1.AvgMetaPrepMs + ResultA2.AvgMetaPrepMs) * 0.5;
+
             double frameDelta = baseFrame > 0.0001 ? ((ResultB.AvgFrameMs - baseFrame) / baseFrame) * 100.0 : 0.0;
             double actorsDelta = baseActors > 0.0001 ? ((ResultB.AvgActorsMs - baseActors) / baseActors) * 100.0 : 0.0;
             double normDelta = baseNorm > 0.0001 ? ((ResultB.UsPerActorPerTick - baseNorm) / baseNorm) * 100.0 : 0.0;
+            double metaTotalDelta = baseMetaTotal > 0.0001 ? ((ResultB.AvgMetaChainMs - baseMetaTotal) / baseMetaTotal) * 100.0 : 0.0;
+            double metaObjDelta = baseMetaObj > 0.0001 ? ((ResultB.AvgMetaDirtyObjectsMs - baseMetaObj) / baseMetaObj) * 100.0 : 0.0;
+            double metaUnitsDelta = baseMetaUnits > 0.0001 ? ((ResultB.AvgMetaDirtyUnitsMs - baseMetaUnits) / baseMetaUnits) * 100.0 : 0.0;
+            double metaHousesDelta = baseMetaHouses > 0.0001 ? ((ResultB.AvgMetaHousesMs - baseMetaHouses) / baseMetaHouses) * 100.0 : 0.0;
+            double metaPrepDelta = baseMetaPrep > 0.0001 ? ((ResultB.AvgMetaPrepMs - baseMetaPrep) / baseMetaPrep) * 100.0 : 0.0;
 
             double minPop = Math.Min(ResultA1.AvgActorsCount, Math.Min(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             double maxPop = Math.Max(ResultA1.AvgActorsCount, Math.Max(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             bool popDriftWarn = maxPop > 10.0 && (maxPop - minPop) / maxPop > 0.10;
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, pop={ResultA1.AvgActorsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, pop={ResultB.AvgActorsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, pop={ResultA2.AvgActorsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
-            sb.AppendLine($"Delta B vs avg(A1,A2): frame={frameDelta:+0.0;-0.0;0.0}%, actors={actorsDelta:+0.0;-0.0;0.0}%, norm={normDelta:+0.0;-0.0;0.0}%");
+            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, metaChain={ResultA1.AvgMetaChainMs:F3}ms [obj={ResultA1.AvgMetaDirtyObjectsMs:F3}, units={ResultA1.AvgMetaDirtyUnitsMs:F3}, houses={ResultA1.AvgMetaHousesMs:F3}, prep={ResultA1.AvgMetaPrepMs:F3}], pop={ResultA1.AvgActorsCount:F0}, bld={ResultA1.AvgBuildingsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, metaChain={ResultB.AvgMetaChainMs:F3}ms [obj={ResultB.AvgMetaDirtyObjectsMs:F3}, units={ResultB.AvgMetaDirtyUnitsMs:F3}, houses={ResultB.AvgMetaHousesMs:F3}, prep={ResultB.AvgMetaPrepMs:F3}], pop={ResultB.AvgActorsCount:F0}, bld={ResultB.AvgBuildingsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, metaChain={ResultA2.AvgMetaChainMs:F3}ms [obj={ResultA2.AvgMetaDirtyObjectsMs:F3}, units={ResultA2.AvgMetaDirtyUnitsMs:F3}, houses={ResultA2.AvgMetaHousesMs:F3}, prep={ResultA2.AvgMetaPrepMs:F3}], pop={ResultA2.AvgActorsCount:F0}, bld={ResultA2.AvgBuildingsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"Delta B vs avg(A1,A2): frame={frameDelta:+0.0;-0.0;0.0}% ({ResultB.AvgFrameMs - baseFrame:+0.00;-0.00;0.00}ms), actors={actorsDelta:+0.0;-0.0;0.0}%, norm={normDelta:+0.0;-0.0;0.0}%");
+            sb.AppendLine($"Delta MetaChain: total={metaTotalDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMetaChainMs - baseMetaTotal:+0.000;-0.000;0.000}ms) | obj={metaObjDelta:+0.0;-0.0;0.0}%, units={metaUnitsDelta:+0.0;-0.0;0.0}%, houses={metaHousesDelta:+0.0;-0.0;0.0}%, prep={metaPrepDelta:+0.0;-0.0;0.0}%");
             if (popDriftWarn)
             {
                 sb.AppendLine("WARNING: Population drifted >10% across phases; rely primarily on normalized us/actor metric.");
@@ -306,7 +343,12 @@ namespace SmoothWorldBox.Diagnostics
             CurrentFrames.Clear();
             _sumActorsMs = 0.0;
             _sumBuildingsMs = 0.0;
+            _sumMetaDirtyObjectsMs = 0.0;
+            _sumMetaDirtyUnitsMs = 0.0;
+            _sumMetaHousesMs = 0.0;
+            _sumMetaPrepMs = 0.0;
             _sumActorsCount = 0.0;
+            _sumBuildingsCount = 0.0;
             _metricSamples = 0;
         }
     }

@@ -57,6 +57,34 @@
       "MinIntVal": 512,
       "MaxIntVal": 16384,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnRegionPathCacheCapChanged"
+    },
+    {
+      "Id": "swb_enable_meta_dirty_buildings",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMetaDirtyBuildingsChanged"
+    },
+    {
+      "Id": "swb_min_parallel_cities",
+      "Type": "INT_SLIDER",
+      "IntVal": 4,
+      "MinIntVal": 2,
+      "MaxIntVal": 32,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelCitiesChanged"
+    },
+    {
+      "Id": "swb_enable_meta_units_and_houses",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMetaUnitsAndHousesChanged"
+    },
+    {
+      "Id": "swb_min_parallel_meta_actors",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelMetaActorsChanged"
     }
   ]
 }

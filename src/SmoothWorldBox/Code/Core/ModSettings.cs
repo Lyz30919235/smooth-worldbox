@@ -17,6 +17,12 @@ namespace SmoothWorldBox.Core
         public static bool EnableRegionPathCache = true;
         public static int RegionPathCacheCapacity = 4096;
 
+        public static bool EnableMetaDirtyBuildings = true;
+        public static int MinParallelCities = 4;
+
+        public static bool EnableMetaUnitsAndHouses = true;
+        public static int MinParallelMetaActors = 1024;
+
         // Temporary override used strictly by BenchmarkRunner A/B/A phases.
         public static bool BenchmarkOverrideActive;
         public static bool BenchmarkPilotsEnabled;
@@ -29,6 +35,12 @@ namespace SmoothWorldBox.Core
 
         public static bool EffectiveRegionPathCache =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableRegionPathCache) : EnableRegionPathCache;
+
+        public static bool EffectiveMetaDirtyBuildings =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMetaDirtyBuildings) : EnableMetaDirtyBuildings;
+
+        public static bool EffectiveMetaUnitsAndHouses =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMetaUnitsAndHouses) : EnableMetaUnitsAndHouses;
 
         public static void LoadFrom(ModConfig config)
         {
@@ -48,6 +60,12 @@ namespace SmoothWorldBox.Core
 
             EnableRegionPathCache = ReadBool(config, "Pilots", "swb_enable_region_path_cache", EnableRegionPathCache);
             RegionPathCacheCapacity = ClampInt(ReadInt(config, "Pilots", "swb_region_path_cache_cap", RegionPathCacheCapacity), 512, 16384);
+
+            EnableMetaDirtyBuildings = ReadBool(config, "Pilots", "swb_enable_meta_dirty_buildings", EnableMetaDirtyBuildings);
+            MinParallelCities = ClampInt(ReadInt(config, "Pilots", "swb_min_parallel_cities", MinParallelCities), 2, 32);
+
+            EnableMetaUnitsAndHouses = ReadBool(config, "Pilots", "swb_enable_meta_units_and_houses", EnableMetaUnitsAndHouses);
+            MinParallelMetaActors = ClampInt(ReadInt(config, "Pilots", "swb_min_parallel_meta_actors", MinParallelMetaActors), 256, 8192);
         }
 
         public static void OnUseChineseUiChanged(bool value) => UseChineseUI = value;
@@ -58,6 +76,10 @@ namespace SmoothWorldBox.Core
         public static void OnChunkBatchSizeChanged(int value) => ChunkBatchSize = ClampInt(value, 4, 1024);
         public static void OnRegionPathCacheChanged(bool value) => EnableRegionPathCache = value;
         public static void OnRegionPathCacheCapChanged(int value) => RegionPathCacheCapacity = ClampInt(value, 512, 16384);
+        public static void OnMetaDirtyBuildingsChanged(bool value) => EnableMetaDirtyBuildings = value;
+        public static void OnMinParallelCitiesChanged(int value) => MinParallelCities = ClampInt(value, 2, 32);
+        public static void OnMetaUnitsAndHousesChanged(bool value) => EnableMetaUnitsAndHouses = value;
+        public static void OnMinParallelMetaActorsChanged(int value) => MinParallelMetaActors = ClampInt(value, 256, 8192);
 
         public static int ClampInt(int value, int min, int max)
         {

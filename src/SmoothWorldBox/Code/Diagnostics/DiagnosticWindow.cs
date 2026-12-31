@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using SmoothWorldBox.Core;
+using SmoothWorldBox.Pilots;
 using UnityEngine;
 
 namespace SmoothWorldBox.Diagnostics
@@ -60,8 +61,8 @@ namespace SmoothWorldBox.Diagnostics
 
             bool zh = ModSettings.UseChineseUI;
             string title = zh
-                ? "SmoothWorldBox v0.1 白箱诊断 (F10 关闭)"
-                : "SmoothWorldBox v0.1 Diagnostics (F10 Close)";
+                ? "SmoothWorldBox v0.2 白箱诊断 (F10 关闭)"
+                : "SmoothWorldBox v0.2 Diagnostics (F10 Close)";
             _windowRect = GUI.Window(91042, _windowRect, DrawWindowContents, title);
         }
 
@@ -148,6 +149,8 @@ namespace SmoothWorldBox.Diagnostics
             GUILayout.Label($"[actors] wall={at.LastParallelWallMs:F3} ms | apply={at.LastApplyResultsMs:F3} ms | batches={at.LastBatchCount} | par={at.ParallelRuns} | serial={at.SerialFallbackRuns}");
             GUILayout.Label($"[buildings] wall={bt.LastParallelWallMs:F3} ms | apply={bt.LastApplyResultsMs:F3} ms | batches={bt.LastBatchCount} | par={bt.ParallelRuns} | serial={bt.SerialFallbackRuns}");
             GUILayout.Label($"[region_path_cache] hits={Interlocked.Read(ref PerfCollector.RegionCacheHits)} | misses={Interlocked.Read(ref PerfCollector.RegionCacheMisses)} | evictions={Interlocked.Read(ref PerfCollector.RegionCacheEvictions)}");
+            GUILayout.Label($"[meta_dirty_buildings] city={Interlocked.Read(ref MetaDirtyBuildingsParallel.CityParallelRuns)} ({MetaDirtyBuildingsParallel.LastCityWallMs:F3}ms) | wild={Interlocked.Read(ref MetaDirtyBuildingsParallel.WildParallelRuns)} ({MetaDirtyBuildingsParallel.LastWildWallMs:F3}ms)");
+            GUILayout.Label($"[meta_units_houses] houses={Interlocked.Read(ref MetaUnitsAndHousesParallel.HousesParallelRuns)} ({MetaUnitsAndHousesParallel.LastHousesWallMs:F3}ms) | prep={Interlocked.Read(ref MetaUnitsAndHousesParallel.PrepParallelRuns)} ({MetaUnitsAndHousesParallel.LastPrepWallMs:F3}ms) | dirtyUnits={Interlocked.Read(ref MetaUnitsAndHousesParallel.DirtyUnitsParallelRuns)}/{Interlocked.Read(ref MetaUnitsAndHousesParallel.DirtyUnitsSerialRuns)}");
         }
 
         private static void DrawHotspotsTab(bool zh)
@@ -222,6 +225,20 @@ namespace SmoothWorldBox.Diagnostics
                 zh ? "启用区域寻路零分配缓存" : "Enable RegionPath Zero-Alloc Cache");
             GUILayout.Label($"{(zh ? "区域寻路缓存上限" : "RegionPath Cache Capacity")}: {ModSettings.RegionPathCacheCapacity}");
             ModSettings.RegionPathCacheCapacity = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.RegionPathCacheCapacity, 512f, 16384f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableMetaDirtyBuildings = GUILayout.Toggle(
+                ModSettings.EnableMetaDirtyBuildings,
+                zh ? "启用元对象脏建筑并行重建（City + Wild）" : "Enable Parallel Meta Dirty Buildings (City + Wild)");
+            GUILayout.Label($"{(zh ? "并行城市最小阈值" : "Min Parallel Cities")}: {ModSettings.MinParallelCities}");
+            ModSettings.MinParallelCities = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelCities, 2f, 32f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableMetaUnitsAndHouses = GUILayout.Toggle(
+                ModSettings.EnableMetaUnitsAndHouses,
+                zh ? "启用元对象单位与住房并行检查" : "Enable Parallel Meta Units & Houses Checks");
+            GUILayout.Label($"{(zh ? "并行最小人口阈值" : "Min Parallel Meta Actors")}: {ModSettings.MinParallelMetaActors}");
+            ModSettings.MinParallelMetaActors = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelMetaActors, 256f, 8192f));
         }
 
         private static void DrawBenchmarkTab(bool zh)

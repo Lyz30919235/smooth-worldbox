@@ -26,6 +26,14 @@ namespace SmoothWorldBox
                 FeatureCircuitBreaker.KeyRegionPathCache,
                 "RegionPath Zero-Alloc Cache",
                 "区域寻路零分配缓存");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyMetaDirtyBuildings,
+                "Parallel Meta Dirty Buildings",
+                "元对象脏建筑并行重建");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
+                "Parallel Meta Units & Houses",
+                "元对象单位/住房并行检查");
 
             ModSettings.LoadFrom(GetConfig());
             PerfCollector.Initialize();
@@ -34,7 +42,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(GetDeclaration()?.FolderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.1 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.2 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -50,6 +58,8 @@ namespace SmoothWorldBox
 
             AdaptiveParallelScheduler.RegisterPatches(_harmonyGuard);
             RegionPathCacheOptimizer.RegisterPatches(_harmonyGuard);
+            MetaDirtyBuildingsParallel.RegisterPatches(_harmonyGuard);
+            MetaUnitsAndHousesParallel.RegisterPatches(_harmonyGuard);
             SyncPilotStates();
 
             FeatureRecord[] records = FeatureCircuitBreaker.GetSnapshot();
@@ -83,6 +93,8 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Shutdown();
             BenchmarkRunner.Cancel();
             ChunkBatchesPilot.RestoreDefaults();
+            MetaDirtyBuildingsParallel.ClearScratch();
+            MetaUnitsAndHousesParallel.ClearScratch();
             PerfCollector.Shutdown();
             _harmonyGuard?.UnpatchAll();
         }
@@ -101,6 +113,12 @@ namespace SmoothWorldBox
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyRegionPathCache,
                 ModSettings.EffectiveRegionPathCache ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyMetaDirtyBuildings,
+                ModSettings.EffectiveMetaDirtyBuildings ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
+                ModSettings.EffectiveMetaUnitsAndHouses ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
         }
     }
 }

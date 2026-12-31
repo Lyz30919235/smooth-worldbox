@@ -24,19 +24,31 @@ namespace SmoothWorldBox.Diagnostics
 
         private const string TriggerFileName = "autorun_benchmark.json";
         private const string DisarmedFileName = "autorun_benchmark.last.json";
-        private const float GlobalTimeoutSeconds = 180f;
+        private const float GlobalTimeoutSeconds = 300f;
 
         private static AutoState _state = AutoState.Inactive;
         private static string _modFolder;
         private static string _outputFileName = "last_benchmark_report.txt";
+        private static string _experimentLabel = string.Empty;
         private static int _slot = 6;
         private static int _speed = 5;
+        private static int _rounds = 1;
+        private static int _currentRound;
         private static float _warmupSeconds = 1.5f;
         private static float _measureSeconds = 8.0f;
+        private static bool _hasAdaptiveParallelOverride;
+        private static bool _adaptiveParallelOverride;
         private static bool _hasChunkBatchesOverride;
         private static bool _chunkBatchesOverride;
+        private static bool _hasRegionPathCacheOverride;
+        private static bool _regionPathCacheOverride;
+        private static bool _hasMetaDirtyBuildingsOverride;
+        private static bool _metaDirtyBuildingsOverride;
+        private static bool _hasMetaUnitsAndHousesOverride;
+        private static bool _metaUnitsAndHousesOverride;
         private static bool _quitAfter = true;
 
+        private static readonly StringBuilder MultiRoundLog = new StringBuilder(2048);
         private static float _globalTimer;
         private static float _stateTimer;
         private static bool _savedAutosavesFlag = true;
@@ -49,10 +61,18 @@ namespace SmoothWorldBox.Diagnostics
         {
             _state = AutoState.Inactive;
             _modFolder = modFolderPath;
+            _experimentLabel = string.Empty;
+            _rounds = 1;
+            _currentRound = 0;
             _globalTimer = 0f;
             _stateTimer = 0f;
+            _hasAdaptiveParallelOverride = false;
             _hasChunkBatchesOverride = false;
+            _hasRegionPathCacheOverride = false;
+            _hasMetaDirtyBuildingsOverride = false;
+            _hasMetaUnitsAndHousesOverride = false;
             _autosavesDisabled = false;
+            MultiRoundLog.Clear();
 
             if (string.IsNullOrEmpty(modFolderPath))
             {
@@ -159,13 +179,21 @@ namespace SmoothWorldBox.Diagnostics
 
                     case AutoState.StartBenchmark:
                         ScrollWindow.hideAllEvent();
+                        if (_hasAdaptiveParallelOverride)
+                            ModSettings.EnableAdaptiveParallel = _adaptiveParallelOverride;
                         if (_hasChunkBatchesOverride)
-                        {
                             ModSettings.EnableChunkBatches = _chunkBatchesOverride;
-                        }
+                        if (_hasRegionPathCacheOverride)
+                            ModSettings.EnableRegionPathCache = _regionPathCacheOverride;
+                        if (_hasMetaDirtyBuildingsOverride)
+                            ModSettings.EnableMetaDirtyBuildings = _metaDirtyBuildingsOverride;
+                        if (_hasMetaUnitsAndHousesOverride)
+                            ModSettings.EnableMetaUnitsAndHouses = _metaUnitsAndHousesOverride;
+
                         ApplyWorldSpeed(_speed);
                         Config.paused = false;
-                        SmoothWorldBoxMod.LogInfo($"[AutoBench] Starting A/B/A benchmark (actors={PerfCollector.GetActorCount()}, buildings={PerfCollector.GetBuildingCount()})...");
+                        _currentRound++;
+                        SmoothWorldBoxMod.LogInfo($"[AutoBench] Starting A/B/A benchmark round {_currentRound}/{_rounds} (label='{_experimentLabel}', actors={PerfCollector.GetActorCount()}, buildings={PerfCollector.GetBuildingCount()})...");
                         BenchmarkRunner.Start(_warmupSeconds, _measureSeconds);
                         SetState(AutoState.RunningBenchmark);
                         break;
@@ -175,7 +203,17 @@ namespace SmoothWorldBox.Diagnostics
                         Config.paused = false;
                         if (BenchmarkRunner.Phase == BenchmarkPhase.Completed)
                         {
-                            WriteReportAndFinish(null);
+                            MultiRoundLog.AppendLine($"--- Round {_currentRound}/{_rounds} ---");
+                            MultiRoundLog.AppendLine(BenchmarkRunner.LastSummary ?? "(none)");
+                            if (_currentRound < _rounds)
+                            {
+                                BenchmarkRunner.Cancel();
+                                SetState(AutoState.StartBenchmark);
+                            }
+                            else
+                            {
+                                WriteReportAndFinish(null);
+                            }
                         }
                         break;
 
@@ -229,6 +267,16 @@ namespace SmoothWorldBox.Diagnostics
                 {
                     sb.AppendLine(errorLine);
                     sb.AppendLine();
+                }
+                if (!string.IsNullOrEmpty(_experimentLabel))
+                {
+                    sb.AppendLine($"Experiment: {_experimentLabel}");
+                }
+                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}");
+                if (MultiRoundLog.Length > 0)
+                {
+                    sb.AppendLine("=== Multi-Round A/B/A Results ===");
+                    sb.Append(MultiRoundLog.ToString());
                 }
                 sb.Append(PerfCollector.BuildReportText());
 
@@ -293,17 +341,41 @@ namespace SmoothWorldBox.Diagnostics
                 _slot = slot;
             if (TryReadInt(json, "speed", out int speed) && speed >= 1)
                 _speed = speed;
+            if (TryReadInt(json, "rounds", out int rounds) && rounds >= 1 && rounds <= 5)
+                _rounds = rounds;
             if (TryReadFloat(json, "warmupSeconds", out float warmup) && warmup >= 0.5f)
                 _warmupSeconds = warmup;
             if (TryReadFloat(json, "measureSeconds", out float measure) && measure >= 2f)
                 _measureSeconds = measure;
+            if (TryReadBool(json, "enableAdaptiveParallel", out bool ap))
+            {
+                _hasAdaptiveParallelOverride = true;
+                _adaptiveParallelOverride = ap;
+            }
             if (TryReadBool(json, "enableChunkBatches", out bool cb))
             {
                 _hasChunkBatchesOverride = true;
                 _chunkBatchesOverride = cb;
             }
+            if (TryReadBool(json, "enableRegionPathCache", out bool rpc))
+            {
+                _hasRegionPathCacheOverride = true;
+                _regionPathCacheOverride = rpc;
+            }
+            if (TryReadBool(json, "enableMetaDirtyBuildings", out bool mdb))
+            {
+                _hasMetaDirtyBuildingsOverride = true;
+                _metaDirtyBuildingsOverride = mdb;
+            }
+            if (TryReadBool(json, "enableMetaUnitsAndHouses", out bool muh))
+            {
+                _hasMetaUnitsAndHousesOverride = true;
+                _metaUnitsAndHousesOverride = muh;
+            }
             if (TryReadBool(json, "quitAfter", out bool qa))
                 _quitAfter = qa;
+            if (TryReadString(json, "label", out string label) && !string.IsNullOrWhiteSpace(label))
+                _experimentLabel = label.Trim();
             if (TryReadString(json, "outputFileName", out string outName) && !string.IsNullOrWhiteSpace(outName))
             {
                 // Ensure report stays strictly inside the mod directory.

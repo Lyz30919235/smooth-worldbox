@@ -36,6 +36,42 @@ namespace SmoothWorldBox.Core
             AddExternalOwners(patchInfo.Postfixes, postfixOwners, "Postfix");
         }
 
+        public bool HasAnyExternalPatches(string featureKey, params MethodBase[] companionMethods)
+        {
+            if (companionMethods == null || companionMethods.Length == 0)
+            {
+                return false;
+            }
+
+            List<string> found = new List<string>();
+            for (int i = 0; i < companionMethods.Length; i++)
+            {
+                MethodBase method = companionMethods[i];
+                if (method == null)
+                {
+                    continue;
+                }
+
+                InspectConflicts(method, out List<string> blocking, out List<string> postfixes);
+                if (blocking.Count > 0 || postfixes.Count > 0)
+                {
+                    List<string> all = new List<string>(blocking.Count + postfixes.Count);
+                    all.AddRange(blocking);
+                    all.AddRange(postfixes);
+                    string label = $"{method.DeclaringType?.FullName}.{method.Name} <- {string.Join(", ", all)}";
+                    found.Add(label);
+                }
+            }
+
+            if (found.Count > 0)
+            {
+                FeatureCircuitBreaker.MarkConflict(featureKey, string.Join("; ", found));
+                return true;
+            }
+
+            return false;
+        }
+
         public bool TryPatchSafely(
             string featureKey,
             MethodBase target,

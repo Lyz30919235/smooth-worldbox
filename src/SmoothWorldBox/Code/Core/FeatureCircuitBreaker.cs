@@ -29,6 +29,8 @@ namespace SmoothWorldBox.Core
         public const string KeyAdaptiveParallel = "adaptive_parallel";
         public const string KeyChunkBatches = "chunk_batches";
         public const string KeyRegionPathCache = "region_path_cache";
+        public const string KeyMetaDirtyBuildings = "meta_dirty_buildings";
+        public const string KeyMetaUnitsAndHouses = "meta_units_and_houses";
 
         private static readonly object SyncLock = new object();
         private static readonly Dictionary<string, FeatureRecord> Records = new Dictionary<string, FeatureRecord>();
