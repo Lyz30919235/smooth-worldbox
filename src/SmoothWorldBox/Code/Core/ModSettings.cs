@@ -1,0 +1,101 @@
+using System;
+using NeoModLoader.api;
+
+namespace SmoothWorldBox.Core
+{
+    public static class ModSettings
+    {
+        public static bool UseChineseUI = true;
+
+        public static bool EnableAdaptiveParallel = true;
+        public static int MinParallelBatches = 4;
+        public static int MaxParallelThreads = 0;
+
+        public static bool EnableChunkBatches = false;
+        public static int ChunkBatchSize = 128;
+
+        public static bool EnableRegionPathCache = true;
+        public static int RegionPathCacheCapacity = 4096;
+
+        // Temporary override used strictly by BenchmarkRunner A/B/A phases.
+        public static bool BenchmarkOverrideActive;
+        public static bool BenchmarkPilotsEnabled;
+
+        public static bool EffectiveAdaptiveParallel =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableAdaptiveParallel) : EnableAdaptiveParallel;
+
+        public static bool EffectiveChunkBatches =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableChunkBatches) : EnableChunkBatches;
+
+        public static bool EffectiveRegionPathCache =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableRegionPathCache) : EnableRegionPathCache;
+
+        public static void LoadFrom(ModConfig config)
+        {
+            if (config == null)
+            {
+                return;
+            }
+
+            UseChineseUI = ReadBool(config, "Diagnostics", "swb_use_chinese_ui", UseChineseUI);
+
+            EnableAdaptiveParallel = ReadBool(config, "Pilots", "swb_enable_adaptive_parallel", EnableAdaptiveParallel);
+            MinParallelBatches = ClampInt(ReadInt(config, "Pilots", "swb_min_parallel_batches", MinParallelBatches), 1, 32);
+            MaxParallelThreads = ClampInt(ReadInt(config, "Pilots", "swb_max_parallel_threads", MaxParallelThreads), 0, Math.Max(1, Environment.ProcessorCount));
+
+            EnableChunkBatches = ReadBool(config, "Pilots", "swb_enable_chunk_batches", EnableChunkBatches);
+            ChunkBatchSize = ClampInt(ReadInt(config, "Pilots", "swb_chunk_batch_size", ChunkBatchSize), 4, 1024);
+
+            EnableRegionPathCache = ReadBool(config, "Pilots", "swb_enable_region_path_cache", EnableRegionPathCache);
+            RegionPathCacheCapacity = ClampInt(ReadInt(config, "Pilots", "swb_region_path_cache_cap", RegionPathCacheCapacity), 512, 16384);
+        }
+
+        public static void OnUseChineseUiChanged(bool value) => UseChineseUI = value;
+        public static void OnAdaptiveParallelChanged(bool value) => EnableAdaptiveParallel = value;
+        public static void OnMinParallelBatchesChanged(int value) => MinParallelBatches = ClampInt(value, 1, 32);
+        public static void OnMaxParallelThreadsChanged(int value) => MaxParallelThreads = ClampInt(value, 0, Math.Max(1, Environment.ProcessorCount));
+        public static void OnChunkBatchesChanged(bool value) => EnableChunkBatches = value;
+        public static void OnChunkBatchSizeChanged(int value) => ChunkBatchSize = ClampInt(value, 4, 1024);
+        public static void OnRegionPathCacheChanged(bool value) => EnableRegionPathCache = value;
+        public static void OnRegionPathCacheCapChanged(int value) => RegionPathCacheCapacity = ClampInt(value, 512, 16384);
+
+        public static int ClampInt(int value, int min, int max)
+        {
+            if (value < min) return min;
+            if (value > max) return max;
+            return value;
+        }
+
+        private static bool ReadBool(ModConfig config, string group, string id, bool fallback)
+        {
+            try
+            {
+                if (config[group] != null && config[group].TryGetValue(id, out ModConfigItem item) && item != null)
+                {
+                    return item.BoolVal;
+                }
+            }
+            catch
+            {
+                // Keep fallback on missing group or malformed user config.
+            }
+            return fallback;
+        }
+
+        private static int ReadInt(ModConfig config, string group, string id, int fallback)
+        {
+            try
+            {
+                if (config[group] != null && config[group].TryGetValue(id, out ModConfigItem item) && item != null)
+                {
+                    return item.IntVal;
+                }
+            }
+            catch
+            {
+                // Keep fallback on missing group or malformed user config.
+            }
+            return fallback;
+        }
+    }
+}

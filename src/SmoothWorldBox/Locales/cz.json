@@ -1,0 +1,20 @@
+{
+  "Diagnostics": "诊断面板",
+  "Pilots": "低冲突调优试点",
+  "swb_use_chinese_ui": "F10 面板使用中文界面",
+  "swb_use_chinese_ui_description": "切换 F10 白箱诊断窗口的中英文界面。",
+  "swb_enable_adaptive_parallel": "自适应并行调度",
+  "swb_enable_adaptive_parallel_description": "批次数过少时走主线程串行以规避线程池调度开销，并支持限制最大并行度。",
+  "swb_min_parallel_batches": "最小并行批次数",
+  "swb_min_parallel_batches_description": "活跃批次数（每批最多 256 个对象）达到此值后才调用 Parallel.ForEach。",
+  "swb_max_parallel_threads": "最大并行线程数（0=自动）",
+  "swb_max_parallel_threads_description": "限制 World.world.parallel_options.MaxDegreeOfParallelism；0 表示原版默认（-1）。",
+  "swb_enable_chunk_batches": "原版 ChunkBatches 分批开关",
+  "swb_enable_chunk_batches_description": "安全对照原版内置但默认关闭的 DebugOption.ChunkBatches。",
+  "swb_chunk_batch_size": "区块批处理大小",
+  "swb_chunk_batch_size_description": "开启 ChunkBatches 试点时设置的 ParallelHelper.DEBUG_BATCH_SIZE。",
+  "swb_enable_region_path_cache": "区域寻路零分配缓存",
+  "swb_enable_region_path_cache_description": "用 64 位复合键与有界淘汰替代字符串拼接键和 1000 条整表清空抖动。",
+  "swb_region_path_cache_cap": "区域寻路缓存上限",
+  "swb_region_path_cache_cap_description": "每个 RegionPathFinder 实例的最大缓存条数（超出后 FIFO 淘汰）。"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "SmoothWorldBox",
+  "GUID": "smooth_worldbox",
+  "author": "SmoothWorldBox Contributors",
+  "version": "0.1.0",
+  "description": "High-compatibility white-box multi-core diagnostics & native-aligned performance optimizer for WorldBox 0.51.x.",
+  "targetGameBuild": 19962337,
+  "ModType": "NEOMOD",
+  "UsePublicizedAssembly": true
+}

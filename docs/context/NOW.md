@@ -1,30 +1,29 @@
 # NOW.md — 当前状态与下一步
 
-> 最后更新：`2026-12-31`（对象：正式定名 `SmoothWorldBox` 开源、配置 `origin` 远端并起草 v0.1 技术方案）
+> 最后更新：`2026-12-31`（对象：完成 `SmoothWorldBox v0.1` 编码与离线 Release 零警告编译验证）
 
 ## 当前目标
 
-完成 `SmoothWorldBox v0.1` 技术方案评审、打通 GitHub 推送认证，并准备启动 **v0.1 白箱多核诊断 + 冲突自动降级 + 3 个低冲突调优试点** 的 C# 模组编码实现。
+完成 `SmoothWorldBox v0.1` 的实机加载与大人口存档 A/B/A 热点采集，敲定开源许可证并打通 GitHub SSH 推送认证，为 v0.2 首个高收益并行子系统提供实测依据。
 
 ## 已核实进展
 
-- **项目命名、开源与路线决策已确认**：正式定名 **SmoothWorldBox**（开源，仓库 `smooth-worldbox`，`DEC-006`）、确立**高 Mod 兼容性优先**路线（`DEC-004`）及用户态工具链授权（`DEC-005`），详见 [DECISIONS.md](DECISIONS.md)。
-- **调研与反编译审计已完成**：见 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md) 与 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
-- **v0.1 技术实现方案草案已完成**：基于 NeoModLoader `BasicMod<T>` / `ModDeclare` 与原版 `Bench` 真实 API 编写，详见 [../plans/V0_1_PLAN.md](../plans/V0_1_PLAN.md)。
-- **开发工具链与本地 Git 配置已就绪**：用户态已安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（见 [MAP.md](MAP.md#4-本地开发工具链状态)）；仓库本地 `.git/config` 已配置提交身份与 `origin` 远端（SSH）。
-- **代码 / 测试 / 安装 / 验收 / 发布状态**：均**尚未开始**。
+- **v0.1 代码完成且离线编译通过**：在 `src/SmoothWorldBox/` 实现 `SmoothWorldBoxMod`（`BasicMod<T>`）、`HarmonyGuard` + `FeatureCircuitBreaker`、`PerfCollector` + `BenchmarkRunner` + `DiagnosticWindow`（`F10` 白箱面板）以及 3 个低冲突调优试点（`AdaptiveParallelScheduler`、`ChunkBatchesPilot`、`RegionPathCacheOptimizer`）；`dotnet build -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包布局校验通过（见 [RUNBOOK.md](RUNBOOK.md)）。
+- **项目命名、开源与路线决策已确认**：正式定名 **SmoothWorldBox**（开源，`DEC-006`）、高 Mod 兼容性优先（`DEC-004`）、工具链授权（`DEC-005`），详见 [DECISIONS.md](DECISIONS.md)。
+- **调研、审计与技术方案已完成**：见 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md)、[../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md) 与 [../plans/V0_1_PLAN.md](../plans/V0_1_PLAN.md)。
+- **实机状态（明确区分）**：**尚未部署至 Steam 游戏目录运行验证，尚未取得实机 `Player.log` 与 A/B/A 压测数据，尚未发布。**
 
 ## 阻塞与缺口
 
-1. **WSL 缺少 GitHub SSH 公钥认证，暂未完成 `git push`**：`origin` 远端已配置且确认 GitHub 仓库存在，但当前 WSL 环境未配置 SSH 密钥（`Permission denied (publickey)`），因此既有提交**暂仅存本地，尚未推送至远端**（规则六要求见 [../../AGENTS.md](../../AGENTS.md#5-检查交付与-git-同步规则)）。
-2. **待用户确认的小项**：开源许可证类型（推荐 `MIT`）、NML `GUID`（推荐 `smooth_worldbox`）与 [../plans/V0_1_PLAN.md](../plans/V0_1_PLAN.md) 方案审批。
-3. **缺少实机运行时热点数据与精确 `Config.versionCodeText` 核验**：待 v0.1 编译部署后采集。
+1. **WSL 缺少 GitHub SSH 公钥认证，暂未完成 `git push`**：`origin` 远端已配置，但因 WSL 未配置 SSH 密钥（`Permission denied (publickey)`），既有提交**暂仅存本地，尚未推送至远端**（规则六要求见 [../../AGENTS.md](../../AGENTS.md#5-检查交付与-git-同步规则)）。
+2. **开源许可证尚未选定**：待用户在 `MIT` / `Apache-2.0` / `GPL-3.0` 间决定后补入 `LICENSE`。
+3. **缺少实机加载验证与热点数据**：待运行 `scripts/package_mod.sh` 部署到游戏内并导出 `F10` 诊断报告。
 
 ## 下一步
 
-1. 完成 GitHub 认证（在 WSL 配置 SSH 密钥，或改为 HTTPS/Windows 侧 `git.exe` 推送）并执行 `git push -u origin main`。
-2. 用户确认开源许可证、`GUID` 并批准 [../plans/V0_1_PLAN.md](../plans/V0_1_PLAN.md)。
-3. 创建 `src/SmoothWorldBox/` 工程并开始 v0.1 代码实现、构建与实机验证。
+1. 用户选定开源许可证（补 `LICENSE`）并完成 GitHub SSH 认证以推送已有提交。
+2. 将 `SmoothWorldBox v0.1` 部署到 Steam 版 WorldBox 执行实机验证与大人口存档 A/B/A 压测，回传 `F10` 复制的诊断报告。
+3. 基于真实 Top 3 热点设计并实施 **SmoothWorldBox v0.2** 首个高收益并行子系统（如 Thread-Local 无共享寻路或并行敌对粗筛）。
 
 ## 证据入口
 

@@ -50,17 +50,22 @@ git push origin main   # 仅在已配置 origin 远端后执行
 ## 流程 3：定向反编译原版并行管线与编译模组
 
 - **工具安装与定向反编译状态**：**已执行并验证（`2026-12-31`）** — 用户态安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（适配 .NET 8），已将 `Config`、`ParallelHelper`、`JobManagerBase`2、`BatchActors`、`BatchBuildings`、`DebugConfig`、`MapChunkManager`、`RegionPathFinder`、`AStarFinder`、`PathfinderTools`、`ActorManager`、`BuildingManager`、`MapBox` 等定向反编译至 `<SCRATCH_DIR>`（仓库外临时目录），审计结论见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
-- **模组编译与部署状态**：**未执行（源码目录 `src/` 尚未建立）**。
+- **模组离线编译与打包状态**：**已执行并验证（`2026-12-31`）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 临时目录打包结构核验通过。
+- **实机部署与游戏内加载状态**：**未执行（待用户部署验证）**。
 
 ```bash
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
-# 按需定向反编译单个类型至仓库外临时目录（避免污染仓库）
+# 1) 按需定向反编译单个类型至仓库外临时目录（避免污染仓库）
 ilspycmd -r game_refs/Managed -r game_refs/NML -r game_refs/NML/Assemblies \
   -t ParallelHelper game_refs/NML/Assembly-CSharp-Publicized.dll > "<SCRATCH_DIR>/ParallelHelper.cs"
-```
 
-- **后续编译与部署步骤（占位，待 `src/` 建立后补充）**：在 `src/` 建立引用 `game_refs/` 的类库项目并编译生成 Mod 程序集，再部署至 NeoModLoader 规范目录做实机加载测试。
+# 2) 离线构建 Release（直接引用 game_refs/ 的 Unity Mono BCL）
+dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release
+
+# 3) 打包为 NeoModLoader 源码加载目录（可传目标路径部署至游戏 Mods 目录）
+bash scripts/package_mod.sh "<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox"
+```
 
 ## 流程 4：A/B/A 基准测试与稳定性浸泡测试（占位）
 

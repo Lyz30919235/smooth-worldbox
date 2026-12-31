@@ -1,0 +1,20 @@
+{
+  "Diagnostics": "Diagnostics",
+  "Pilots": "Low-Conflict Pilots",
+  "swb_use_chinese_ui": "Use Chinese UI (F10 Panel)",
+  "swb_use_chinese_ui_description": "Toggle between Chinese and English labels in the F10 diagnostic window.",
+  "swb_enable_adaptive_parallel": "Adaptive Parallel Scheduler",
+  "swb_enable_adaptive_parallel_description": "Run tiny batch counts serially to avoid thread-pool overhead, and apply MaxDegreeOfParallelism.",
+  "swb_min_parallel_batches": "Min Parallel Batches",
+  "swb_min_parallel_batches_description": "Minimum active batches (each up to 256 objects) before invoking Parallel.ForEach.",
+  "swb_max_parallel_threads": "Max Parallel Threads (0=Auto)",
+  "swb_max_parallel_threads_description": "Limits World.world.parallel_options.MaxDegreeOfParallelism. 0 uses Mono default (-1).",
+  "swb_enable_chunk_batches": "Vanilla ChunkBatches Option",
+  "swb_enable_chunk_batches_description": "Toggle vanilla DebugOption.ChunkBatches (default false) for A/B/A comparison.",
+  "swb_chunk_batch_size": "Chunk Batch Size",
+  "swb_chunk_batch_size_description": "Sets ParallelHelper.DEBUG_BATCH_SIZE while ChunkBatches pilot is enabled.",
+  "swb_enable_region_path_cache": "RegionPath Zero-Alloc Cache",
+  "swb_enable_region_path_cache_description": "Replace string key concatenation and 1000-entry full clears with a bounded long-key cache.",
+  "swb_region_path_cache_cap": "RegionPath Cache Capacity",
+  "swb_region_path_cache_cap_description": "Maximum cached region paths per RegionPathFinder before FIFO eviction."
+}

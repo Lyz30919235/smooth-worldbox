@@ -4,6 +4,7 @@ game_refs/
 # .NET / C# / Unity build artifacts
 bin/
 obj/
+dist/
 *.dll
 *.pdb
 *.exe

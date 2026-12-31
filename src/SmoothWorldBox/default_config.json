@@ -1,0 +1,62 @@
+{
+  "Diagnostics": [
+    {
+      "Id": "swb_use_chinese_ui",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnUseChineseUiChanged"
+    }
+  ],
+  "Pilots": [
+    {
+      "Id": "swb_enable_adaptive_parallel",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnAdaptiveParallelChanged"
+    },
+    {
+      "Id": "swb_min_parallel_batches",
+      "Type": "INT_SLIDER",
+      "IntVal": 4,
+      "MinIntVal": 1,
+      "MaxIntVal": 32,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelBatchesChanged"
+    },
+    {
+      "Id": "swb_max_parallel_threads",
+      "Type": "INT_SLIDER",
+      "IntVal": 0,
+      "MinIntVal": 0,
+      "MaxIntVal": 32,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMaxParallelThreadsChanged"
+    },
+    {
+      "Id": "swb_enable_chunk_batches",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnChunkBatchesChanged"
+    },
+    {
+      "Id": "swb_chunk_batch_size",
+      "Type": "INT_SLIDER",
+      "IntVal": 128,
+      "MinIntVal": 4,
+      "MaxIntVal": 1024,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnChunkBatchSizeChanged"
+    },
+    {
+      "Id": "swb_enable_region_path_cache",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnRegionPathCacheChanged"
+    },
+    {
+      "Id": "swb_region_path_cache_cap",
+      "Type": "INT_SLIDER",
+      "IntVal": 4096,
+      "MinIntVal": 512,
+      "MaxIntVal": 16384,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnRegionPathCacheCapChanged"
+    }
+  ]
+}

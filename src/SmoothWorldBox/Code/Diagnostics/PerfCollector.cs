@@ -1,0 +1,316 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Threading;
+using SmoothWorldBox.Core;
+using UnityEngine;
+
+namespace SmoothWorldBox.Diagnostics
+{
+    public struct BenchEntrySnapshot
+    {
+        public string Id;
+        public double AvgMs;
+        public double LatestMs;
+        public long AvgCount;
+    }
+
+    public struct ParallelTelemetrySnapshot
+    {
+        public double LastParallelWallMs;
+        public double LastApplyResultsMs;
+        public int LastBatchCount;
+        public long ParallelRuns;
+        public long SerialFallbackRuns;
+    }
+
+    public static class PerfCollector
+    {
+        private const int FrameBufferSize = 180;
+
+        private static readonly float[] FrameMsBuffer = new float[FrameBufferSize];
+        private static readonly float[] SortScratch = new float[FrameBufferSize];
+        private static int _frameIndex;
+        private static int _frameCount;
+
+        private static int _benchRefCount;
+        private static bool _benchSavedPriorState;
+
+        private static double _actorsParallelWallMs;
+        private static double _actorsApplyResultsMs;
+        private static int _actorsLastBatchCount;
+        private static long _actorsParallelRuns;
+        private static long _actorsSerialFallbackRuns;
+
+        private static double _buildingsParallelWallMs;
+        private static double _buildingsApplyResultsMs;
+        private static int _buildingsLastBatchCount;
+        private static long _buildingsParallelRuns;
+        private static long _buildingsSerialFallbackRuns;
+
+        public static float AvgFrameMs { get; private set; }
+        public static float P95FrameMs { get; private set; }
+        public static float P99FrameMs { get; private set; }
+        public static float AvgFps => AvgFrameMs > 0.001f ? 1000f / AvgFrameMs : 0f;
+
+        public static long RegionCacheHits;
+        public static long RegionCacheMisses;
+        public static long RegionCacheEvictions;
+
+        public static void Initialize()
+        {
+            _frameIndex = 0;
+            _frameCount = 0;
+            _benchRefCount = 0;
+            _benchSavedPriorState = false;
+            AvgFrameMs = 0f;
+            P95FrameMs = 0f;
+            P99FrameMs = 0f;
+        }
+
+        public static void Shutdown()
+        {
+            if (_benchRefCount > 0)
+            {
+                Bench.bench_enabled = _benchSavedPriorState;
+                _benchRefCount = 0;
+            }
+        }
+
+        public static void AcquireBench()
+        {
+            if (_benchRefCount == 0)
+            {
+                _benchSavedPriorState = Bench.bench_enabled;
+                Bench.bench_enabled = true;
+            }
+            _benchRefCount++;
+        }
+
+        public static void ReleaseBench()
+        {
+            if (_benchRefCount <= 0)
+            {
+                return;
+            }
+
+            _benchRefCount--;
+            if (_benchRefCount == 0)
+            {
+                Bench.bench_enabled = _benchSavedPriorState;
+            }
+        }
+
+        public static void OnUpdate()
+        {
+            float dtMs = Time.unscaledDeltaTime * 1000f;
+            if (dtMs <= 0f || dtMs > 5000f)
+            {
+                return;
+            }
+
+            FrameMsBuffer[_frameIndex] = dtMs;
+            _frameIndex = (_frameIndex + 1) % FrameBufferSize;
+            if (_frameCount < FrameBufferSize)
+            {
+                _frameCount++;
+            }
+
+            if (_frameIndex % 15 == 0 || _frameCount < 15)
+            {
+                RecomputeFramePercentiles();
+            }
+        }
+
+        public static void RecordJobManagerTelemetry(
+            string benchmarkId,
+            double parallelWallMs,
+            double applyResultsMs,
+            int batchCount,
+            bool usedParallel)
+        {
+            if (benchmarkId == "actors")
+            {
+                _actorsParallelWallMs = parallelWallMs;
+                _actorsApplyResultsMs = applyResultsMs;
+                _actorsLastBatchCount = batchCount;
+                if (usedParallel)
+                    Interlocked.Increment(ref _actorsParallelRuns);
+                else
+                    Interlocked.Increment(ref _actorsSerialFallbackRuns);
+            }
+            else if (benchmarkId == "buildings")
+            {
+                _buildingsParallelWallMs = parallelWallMs;
+                _buildingsApplyResultsMs = applyResultsMs;
+                _buildingsLastBatchCount = batchCount;
+                if (usedParallel)
+                    Interlocked.Increment(ref _buildingsParallelRuns);
+                else
+                    Interlocked.Increment(ref _buildingsSerialFallbackRuns);
+            }
+        }
+
+        public static ParallelTelemetrySnapshot GetTelemetry(string benchmarkId)
+        {
+            if (benchmarkId == "actors")
+            {
+                return new ParallelTelemetrySnapshot
+                {
+                    LastParallelWallMs = _actorsParallelWallMs,
+                    LastApplyResultsMs = _actorsApplyResultsMs,
+                    LastBatchCount = _actorsLastBatchCount,
+                    ParallelRuns = Interlocked.Read(ref _actorsParallelRuns),
+                    SerialFallbackRuns = Interlocked.Read(ref _actorsSerialFallbackRuns)
+                };
+            }
+
+            return new ParallelTelemetrySnapshot
+            {
+                LastParallelWallMs = _buildingsParallelWallMs,
+                LastApplyResultsMs = _buildingsApplyResultsMs,
+                LastBatchCount = _buildingsLastBatchCount,
+                ParallelRuns = Interlocked.Read(ref _buildingsParallelRuns),
+                SerialFallbackRuns = Interlocked.Read(ref _buildingsSerialFallbackRuns)
+            };
+        }
+
+        public static int GetActorCount()
+        {
+            return World.world?.units != null ? World.world.units.Count : 0;
+        }
+
+        public static int GetBuildingCount()
+        {
+            return World.world?.buildings != null ? World.world.buildings.Count : 0;
+        }
+
+        public static double GetBenchAverageMs(string id, string groupId)
+        {
+            double sec = Bench.getBenchResultAsDouble(id, groupId, pAverage: true);
+            return sec < 0.0 ? 0.0 : sec * 1000.0;
+        }
+
+        public static List<BenchEntrySnapshot> GetTopEntries(string groupId, int limit)
+        {
+            List<BenchEntrySnapshot> list = new List<BenchEntrySnapshot>();
+            if (Bench.dict == null || !Bench.dict.TryGetValue(groupId, out BenchmarkGroup group) || group?.dict_data == null)
+            {
+                return list;
+            }
+
+            foreach (KeyValuePair<string, ToolBenchmarkData> kv in group.dict_data)
+            {
+                ToolBenchmarkData data = kv.Value;
+                if (data == null)
+                {
+                    continue;
+                }
+
+                double avgMs = data.getAverage() * 1000.0;
+                double latestMs = data.latest_result * 1000.0;
+                if (avgMs <= 0.0001 && latestMs <= 0.0001)
+                {
+                    continue;
+                }
+
+                list.Add(new BenchEntrySnapshot
+                {
+                    Id = kv.Key,
+                    AvgMs = avgMs,
+                    LatestMs = latestMs,
+                    AvgCount = data.getAverageCount()
+                });
+            }
+
+            list.Sort((a, b) => b.AvgMs.CompareTo(a.AvgMs));
+            if (list.Count > limit)
+            {
+                list.RemoveRange(limit, list.Count - limit);
+            }
+            return list;
+        }
+
+        public static string BuildReportText()
+        {
+            StringBuilder sb = new StringBuilder(2048);
+            sb.AppendLine("=== SmoothWorldBox v0.1 Diagnostic Report ===");
+            sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
+            sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
+            sb.AppendLine($"DebugOption: ParallelJobsUpdater={DebugConfig.isOn(DebugOption.ParallelJobsUpdater)}, ParallelChunks={DebugConfig.isOn(DebugOption.ParallelChunks)}, ChunkBatches={DebugConfig.isOn(DebugOption.ChunkBatches)}, DEBUG_BATCH_SIZE={ParallelHelper.DEBUG_BATCH_SIZE}");
+
+            int actors = GetActorCount();
+            int buildings = GetBuildingCount();
+            double actorsMs = GetBenchAverageMs("actors", "game_total");
+            double usPerActor = actors > 0 ? (actorsMs * 1000.0 / actors) : 0.0;
+            sb.AppendLine($"World: Actors={actors}, Buildings={buildings}");
+            sb.AppendLine($"Frame: Avg={AvgFrameMs:F2} ms ({AvgFps:F1} FPS), P95={P95FrameMs:F2} ms, P99={P99FrameMs:F2} ms");
+            sb.AppendLine($"Actors step: {actorsMs:F3} ms ({usPerActor:F2} us/actor/tick)");
+
+            ParallelTelemetrySnapshot at = GetTelemetry("actors");
+            ParallelTelemetrySnapshot bt = GetTelemetry("buildings");
+            sb.AppendLine($"Telemetry [actors]: parallelWall={at.LastParallelWallMs:F3} ms, apply={at.LastApplyResultsMs:F3} ms, batches={at.LastBatchCount}, parallelRuns={at.ParallelRuns}, serialFallback={at.SerialFallbackRuns}");
+            sb.AppendLine($"Telemetry [buildings]: parallelWall={bt.LastParallelWallMs:F3} ms, apply={bt.LastApplyResultsMs:F3} ms, batches={bt.LastBatchCount}, parallelRuns={bt.ParallelRuns}, serialFallback={bt.SerialFallbackRuns}");
+            sb.AppendLine($"RegionPathCache: hits={Interlocked.Read(ref RegionCacheHits)}, misses={Interlocked.Read(ref RegionCacheMisses)}, evictions={Interlocked.Read(ref RegionCacheEvictions)}");
+
+            sb.AppendLine("--- Features & Conflict Status ---");
+            FeatureRecord[] features = FeatureCircuitBreaker.GetSnapshot();
+            for (int i = 0; i < features.Length; i++)
+            {
+                FeatureRecord f = features[i];
+                sb.AppendLine($"- {f.Key}: {f.Status} (patches={f.AppliedPatchCount}, trips={f.TripCount}) {f.ConflictDetails} {f.LastError}".TrimEnd());
+            }
+
+            AppendTopSection(sb, "game_total", 12);
+            AppendTopSection(sb, "actors", 15);
+            AppendTopSection(sb, "buildings", 8);
+
+            if (BenchmarkRunner.LastSummary != null)
+            {
+                sb.AppendLine("--- Latest A/B/A Benchmark ---");
+                sb.AppendLine(BenchmarkRunner.LastSummary);
+            }
+
+            return sb.ToString();
+        }
+
+        private static void AppendTopSection(StringBuilder sb, string groupId, int limit)
+        {
+            sb.AppendLine($"--- Top {limit} [{groupId}] ---");
+            List<BenchEntrySnapshot> entries = GetTopEntries(groupId, limit);
+            if (entries.Count == 0)
+            {
+                sb.AppendLine("(no samples yet)");
+                return;
+            }
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                BenchEntrySnapshot e = entries[i];
+                sb.AppendLine($"{i + 1,2}. {e.Id,-32} avg={e.AvgMs,7:F3} ms  latest={e.LatestMs,7:F3} ms  cnt={e.AvgCount}");
+            }
+        }
+
+        private static void RecomputeFramePercentiles()
+        {
+            if (_frameCount == 0)
+            {
+                return;
+            }
+
+            float sum = 0f;
+            for (int i = 0; i < _frameCount; i++)
+            {
+                float v = FrameMsBuffer[i];
+                SortScratch[i] = v;
+                sum += v;
+            }
+
+            AvgFrameMs = sum / _frameCount;
+            Array.Sort(SortScratch, 0, _frameCount);
+            P95FrameMs = SortScratch[Mathf.Clamp((int)((_frameCount - 1) * 0.95f), 0, _frameCount - 1)];
+            P99FrameMs = SortScratch[Mathf.Clamp((int)((_frameCount - 1) * 0.99f), 0, _frameCount - 1)];
+        }
+    }
+}

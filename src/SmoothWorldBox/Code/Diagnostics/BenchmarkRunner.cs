@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using SmoothWorldBox.Core;
+using UnityEngine;
+
+namespace SmoothWorldBox.Diagnostics
+{
+    public enum BenchmarkPhase
+    {
+        Idle,
+        A1Warmup,
+        A1Measure,
+        BWarmup,
+        BMeasure,
+        A2Warmup,
+        A2Measure,
+        Completed
+    }
+
+    public sealed class PhaseResult
+    {
+        public string Name;
+        public float AvgFrameMs;
+        public float P95FrameMs;
+        public float P99FrameMs;
+        public double AvgActorsMs;
+        public double AvgBuildingsMs;
+        public double AvgActorsCount;
+        public double UsPerActorPerTick;
+        public int SampleFrames;
+    }
+
+    public static class BenchmarkRunner
+    {
+        public const float WarmupSeconds = 1.5f;
+        public const float MeasureSeconds = 10.0f;
+
+        private static readonly List<float> CurrentFrames = new List<float>(1024);
+        private static double _sumActorsMs;
+        private static double _sumBuildingsMs;
+        private static double _sumActorsCount;
+        private static int _metricSamples;
+        private static float _phaseTimer;
+        private static bool _benchAcquired;
+
+        public static BenchmarkPhase Phase { get; private set; } = BenchmarkPhase.Idle;
+        public static float PhaseProgress => GetPhaseDuration(Phase) > 0f ? Mathf.Clamp01(_phaseTimer / GetPhaseDuration(Phase)) : 0f;
+        public static PhaseResult ResultA1 { get; private set; }
+        public static PhaseResult ResultB { get; private set; }
+        public static PhaseResult ResultA2 { get; private set; }
+        public static string LastSummary { get; private set; }
+
+        public static bool IsRunning =>
+            Phase != BenchmarkPhase.Idle && Phase != BenchmarkPhase.Completed;
+
+        public static void Initialize()
+        {
+            Phase = BenchmarkPhase.Idle;
+            _phaseTimer = 0f;
+            _benchAcquired = false;
+            ClearAccumulators();
+        }
+
+        public static void Start()
+        {
+            if (IsRunning)
+            {
+                return;
+            }
+
+            ResultA1 = null;
+            ResultB = null;
+            ResultA2 = null;
+            LastSummary = null;
+            ClearAccumulators();
+
+            if (!_benchAcquired)
+            {
+                PerfCollector.AcquireBench();
+                _benchAcquired = true;
+            }
+
+            EnterPhase(BenchmarkPhase.A1Warmup);
+            SmoothWorldBoxMod.LogInfo("[Benchmark] Started A/B/A benchmark (SaveGuard active).");
+        }
+
+        public static void Cancel()
+        {
+            if (!IsRunning && !_benchAcquired)
+            {
+                return;
+            }
+
+            ModSettings.BenchmarkOverrideActive = false;
+            ModSettings.BenchmarkPilotsEnabled = false;
+            if (_benchAcquired)
+            {
+                PerfCollector.ReleaseBench();
+                _benchAcquired = false;
+            }
+
+            Phase = BenchmarkPhase.Idle;
+            _phaseTimer = 0f;
+            ClearAccumulators();
+        }
+
+        public static void OnUpdate()
+        {
+            if (!IsRunning)
+            {
+                return;
+            }
+
+            // SaveGuard: postpone vanilla AutoSaveManager countdown without patching SaveManager.
+            if (AutoSaveManager._time < 60f)
+            {
+                AutoSaveManager._time = 60f;
+            }
+
+            float dt = Time.unscaledDeltaTime;
+            _phaseTimer += dt;
+
+            if (IsMeasurePhase(Phase))
+            {
+                float ms = dt * 1000f;
+                if (ms > 0f && ms < 5000f)
+                {
+                    CurrentFrames.Add(ms);
+                }
+
+                _sumActorsMs += PerfCollector.GetBenchAverageMs("actors", "game_total");
+                _sumBuildingsMs += PerfCollector.GetBenchAverageMs("buildings", "game_total");
+                _sumActorsCount += PerfCollector.GetActorCount();
+                _metricSamples++;
+            }
+
+            if (_phaseTimer < GetPhaseDuration(Phase))
+            {
+                return;
+            }
+
+            AdvancePhase();
+        }
+
+        private static void AdvancePhase()
+        {
+            switch (Phase)
+            {
+                case BenchmarkPhase.A1Warmup:
+                    EnterPhase(BenchmarkPhase.A1Measure);
+                    break;
+                case BenchmarkPhase.A1Measure:
+                    ResultA1 = FinalizePhase("A1 (Vanilla)");
+                    EnterPhase(BenchmarkPhase.BWarmup);
+                    break;
+                case BenchmarkPhase.BWarmup:
+                    EnterPhase(BenchmarkPhase.BMeasure);
+                    break;
+                case BenchmarkPhase.BMeasure:
+                    ResultB = FinalizePhase("B (Pilots)");
+                    EnterPhase(BenchmarkPhase.A2Warmup);
+                    break;
+                case BenchmarkPhase.A2Warmup:
+                    EnterPhase(BenchmarkPhase.A2Measure);
+                    break;
+                case BenchmarkPhase.A2Measure:
+                    ResultA2 = FinalizePhase("A2 (Vanilla)");
+                    CompleteBenchmark();
+                    break;
+            }
+        }
+
+        private static void EnterPhase(BenchmarkPhase next)
+        {
+            Phase = next;
+            _phaseTimer = 0f;
+            ClearAccumulators();
+
+            bool isB = next == BenchmarkPhase.BWarmup || next == BenchmarkPhase.BMeasure;
+            ModSettings.BenchmarkOverrideActive = true;
+            ModSettings.BenchmarkPilotsEnabled = isB;
+        }
+
+        private static void CompleteBenchmark()
+        {
+            ModSettings.BenchmarkOverrideActive = false;
+            ModSettings.BenchmarkPilotsEnabled = false;
+            if (_benchAcquired)
+            {
+                PerfCollector.ReleaseBench();
+                _benchAcquired = false;
+            }
+
+            Phase = BenchmarkPhase.Completed;
+            _phaseTimer = 0f;
+            LastSummary = BuildSummary();
+            SmoothWorldBoxMod.LogInfo("[Benchmark] Completed:\n" + LastSummary);
+        }
+
+        private static PhaseResult FinalizePhase(string name)
+        {
+            PhaseResult res = new PhaseResult
+            {
+                Name = name,
+                SampleFrames = CurrentFrames.Count
+            };
+
+            if (CurrentFrames.Count > 0)
+            {
+                float sum = 0f;
+                for (int i = 0; i < CurrentFrames.Count; i++)
+                {
+                    sum += CurrentFrames[i];
+                }
+                res.AvgFrameMs = sum / CurrentFrames.Count;
+                CurrentFrames.Sort();
+                res.P95FrameMs = CurrentFrames[Mathf.Clamp((int)((CurrentFrames.Count - 1) * 0.95f), 0, CurrentFrames.Count - 1)];
+                res.P99FrameMs = CurrentFrames[Mathf.Clamp((int)((CurrentFrames.Count - 1) * 0.99f), 0, CurrentFrames.Count - 1)];
+            }
+
+            if (_metricSamples > 0)
+            {
+                res.AvgActorsMs = _sumActorsMs / _metricSamples;
+                res.AvgBuildingsMs = _sumBuildingsMs / _metricSamples;
+                res.AvgActorsCount = _sumActorsCount / _metricSamples;
+                res.UsPerActorPerTick = res.AvgActorsCount > 0.5
+                    ? (res.AvgActorsMs * 1000.0 / res.AvgActorsCount)
+                    : 0.0;
+            }
+
+            return res;
+        }
+
+        private static string BuildSummary()
+        {
+            if (ResultA1 == null || ResultB == null || ResultA2 == null)
+            {
+                return "(incomplete)";
+            }
+
+            double baseFrame = (ResultA1.AvgFrameMs + ResultA2.AvgFrameMs) * 0.5;
+            double baseActors = (ResultA1.AvgActorsMs + ResultA2.AvgActorsMs) * 0.5;
+            double baseNorm = (ResultA1.UsPerActorPerTick + ResultA2.UsPerActorPerTick) * 0.5;
+            double frameDelta = baseFrame > 0.0001 ? ((ResultB.AvgFrameMs - baseFrame) / baseFrame) * 100.0 : 0.0;
+            double actorsDelta = baseActors > 0.0001 ? ((ResultB.AvgActorsMs - baseActors) / baseActors) * 100.0 : 0.0;
+            double normDelta = baseNorm > 0.0001 ? ((ResultB.UsPerActorPerTick - baseNorm) / baseNorm) * 100.0 : 0.0;
+
+            double minPop = Math.Min(ResultA1.AvgActorsCount, Math.Min(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
+            double maxPop = Math.Max(ResultA1.AvgActorsCount, Math.Max(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
+            bool popDriftWarn = maxPop > 10.0 && (maxPop - minPop) / maxPop > 0.10;
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine($"A1: frame={ResultA1.AvgFrameMs:F2}ms (P95={ResultA1.P95FrameMs:F2}), actors={ResultA1.AvgActorsMs:F3}ms, pop={ResultA1.AvgActorsCount:F0}, norm={ResultA1.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"B : frame={ResultB.AvgFrameMs:F2}ms (P95={ResultB.P95FrameMs:F2}), actors={ResultB.AvgActorsMs:F3}ms, pop={ResultB.AvgActorsCount:F0}, norm={ResultB.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"A2: frame={ResultA2.AvgFrameMs:F2}ms (P95={ResultA2.P95FrameMs:F2}), actors={ResultA2.AvgActorsMs:F3}ms, pop={ResultA2.AvgActorsCount:F0}, norm={ResultA2.UsPerActorPerTick:F2}us/actor");
+            sb.AppendLine($"Delta B vs avg(A1,A2): frame={frameDelta:+0.0;-0.0;0.0}%, actors={actorsDelta:+0.0;-0.0;0.0}%, norm={normDelta:+0.0;-0.0;0.0}%");
+            if (popDriftWarn)
+            {
+                sb.AppendLine("WARNING: Population drifted >10% across phases; rely primarily on normalized us/actor metric.");
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsMeasurePhase(BenchmarkPhase p)
+        {
+            return p == BenchmarkPhase.A1Measure
+                || p == BenchmarkPhase.BMeasure
+                || p == BenchmarkPhase.A2Measure;
+        }
+
+        private static float GetPhaseDuration(BenchmarkPhase p)
+        {
+            switch (p)
+            {
+                case BenchmarkPhase.A1Warmup:
+                case BenchmarkPhase.BWarmup:
+                case BenchmarkPhase.A2Warmup:
+                    return WarmupSeconds;
+                case BenchmarkPhase.A1Measure:
+                case BenchmarkPhase.BMeasure:
+                case BenchmarkPhase.A2Measure:
+                    return MeasureSeconds;
+                default:
+                    return 0f;
+            }
+        }
+
+        private static void ClearAccumulators()
+        {
+            CurrentFrames.Clear();
+            _sumActorsMs = 0.0;
+            _sumBuildingsMs = 0.0;
+            _sumActorsCount = 0.0;
+            _metricSamples = 0;
+        }
+    }
+}
