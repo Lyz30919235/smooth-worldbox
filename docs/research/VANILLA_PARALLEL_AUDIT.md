@@ -100,4 +100,50 @@
    - 若实测 `b3_findEnemyTarget` 占比较高：优先把周围敌对候选收集/距离粗筛拆为快照并行只读阶段，最终选目标与副作用仍在主线程完成。
    - 所有子系统统一走「Harmony 冲突自检 → 异常熔断回退 → A/B/A 实测验证」闭环。
 
-> **诚实边界提醒**：本报告仅证明了“原版哪里并行、哪里串行、哪里存在全局可变状态”，**尚未证明哪个串行 Job 在真实存档中耗时最高**。写任何并行加速补丁前，必须先用 v0.1 诊断取得实机数据。
+> **数据驱动更新**：以下静态分析已完成首轮 7,500–7,979 人口实机热点基线采样核验（见第 6 节），证实了「先测量再并行」的必要性——真正的大头与静态直觉存在显著差异。
+
+---
+
+## 6. v0.1 实机热点实测基线（`0.51.2`，约 7,500–7,979 人口）
+
+> 测量日期：`2026-12-31`；环境：WorldBox `0.51.2`（`Game Version: 719`）、Unity `2022.3.60f1`、12 逻辑核 CPU、`x5` 倍速（`ticks=1, mult=5`）；存档：本地 6 号存档（`Plemonora`，`8×8`，初始 `Actors=7979, Buildings=24252`，全程只读 + SaveGuard 保护）。
+
+### 6.1 模块挂载与 A/B/A 单轮实测结果
+
+- **补丁挂载与泛型共享验证**：实机日志确认 `Mono generic sharing detected; patching shared updateBaseJobsParallel once.`，`adaptive_parallel` **`Active (patches=1)`**、`region_path_cache` **`Active (patches=2)`**、`chunk_batches` **`DisabledByUser`**，全程零异常、零熔断。
+- **A/B/A 单轮结果**（每阶段预热 `1.5s`、采样 `8.0s`）：
+  - `A1 (Vanilla)`：`frame=23.55 ms`（`P95=33.08`），`actors=7.491 ms`，`pop=7649`，`norm=0.98 us/actor`
+  - `B  (Pilots)`：`frame=23.74 ms`（`P95=32.26`），`actors=6.557 ms`，`pop=7507`，`norm=0.87 us/actor`
+  - `A2 (Vanilla)`：`frame=27.44 ms`（`P95=35.63`），`actors=7.046 ms`，`pop=7399`，`norm=0.95 us/actor`
+  - `Delta B vs avg(A1, A2)`：`frame=-6.9%`、`actors=-9.8%`、`norm=-9.6%`（**注**：单轮采样受世界动态波动影响，需后续多轮复测与拆分单试点对照确认）。
+- **遥测摘要**：`actors` 并行阶段 `batches=32, parallelWall=0.814 ms, apply=0.001 ms`；`buildings` `batches=96, parallelWall=0.227 ms, apply=0.013 ms`；`RegionPathCache`: `hits=1142, misses=1899, evictions=0`（命中率约 `37.6%`）。
+
+### 6.2 真实 Top 热点排行（来自最终完整快照 & A1 原版基线）
+
+**`[game_total]`（末段帧平均 `27.66 ms` / `36.2 FPS`）**：
+1. `actors`：`7.212 ms`（A1 基线 `6.184 ms`）
+2. `check_dirty_meta_objects`：`2.495 ms`（**意外大头！**）
+3. `cities`：`1.491 ms`
+4. `sim_zones`：`1.488 ms`（A1 `1.295 ms`）
+5. `redraw_mini_map`：`1.259 ms`
+6. `buildings`：`1.088 ms`
+7. `quantum_sprites`：`1.013 ms`
+8. `map_layers_draw`：`1.012 ms`
+9. `check_dirty_meta_units`：`0.883 ms`（A1 `0.729 ms`）
+10. `check_references_houses`：`0.770 ms`（A1 `0.852 ms`）
+11. `prepare_for_meta_checks`：`0.759 ms`（A1 `0.724 ms`）
+
+**`[actors]` 内部排行（末段合计约 `7.2 ms`）**：
+1. `b6_update_ai`：`1.437 ms`（高冲突禁区，默认不动）
+2. **`u10_checkSmoothMovement`：`1.358 ms`**（中低冲突，极适合只读位置/插值预计算并行）
+3. **`b3_findEnemyTarget`：`1.019 ms`**（中低冲突，只读空间索敌粗筛并行首选）
+4. `update_jobs_parallel`：`0.848 ms`（原版已并行）
+5. `u5_curTileAction`：`0.785 ms`（高冲突禁区，默认不动）
+6. `b6_0_update_decision`：`0.341 ms`（高冲突禁区）
+7. `b5_checkPathMovement`：仅 `0.243 ms`（A1 `0.156 ms`——**远低于静态猜测！**）
+
+### 6.3 据实修正的 v0.2 优先级排序
+
+1. **第一优先（低冲突 + 最高总收益）：审计并优化/并行化元对象脏检查链** — `check_dirty_meta_objects`（`2.495 ms`）+ `check_dirty_meta_units`（`0.883 ms`）+ `check_references_houses`（`0.770 ms`）+ `prepare_for_meta_checks`（`0.759 ms`）合计高达 **`4.91 ms`**，几乎占了整帧模拟 CPU 的极大份额，且极少被第三方玩法 Mod Hook！
+2. **第二优先（中低冲突 + 高收益）：`u10_checkSmoothMovement`（`1.358 ms`）与 `b3_findEnemyTarget`（`1.019 ms`）** — 两者合计 `2.38 ms`，可通过快照并行预计算 + 主线程提交安全加速。
+3. **降级项**：`b5_checkPathMovement` 仅 `0.243 ms`，暂不急于投入复杂 Thread-Local A* 改造（除非后续更大规模/多岛屿存档证实寻路上升为大头）。

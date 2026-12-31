@@ -67,7 +67,13 @@ dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release
 bash scripts/package_mod.sh "<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox"
 ```
 
-## 流程 4：A/B/A 基准测试与稳定性浸泡测试（占位）
+## 流程 4：只读自动 A/B/A 基准测试（`autorun_benchmark.json`）
 
-- **状态**：**未执行（需待 v0.1 白箱诊断模块落地）**。
-- **验证指标设计**：详见 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#4-价值验证方案)。
+- **状态**：**已执行并验证（`2026-12-31`）** — 在 6 号存档（`Plemonora`，`7,500–7,979` 人口，`x5` 倍速）61 秒全自动完成加载、A1→B→A2 压测、报告落盘与自动退出，全程禁用自动存档（SaveGuard），未修改原存档。
+- **触发方式**：在 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/` 投放一次性 `autorun_benchmark.json` 后启动游戏（模组启动时自动将其重命名为 `autorun_benchmark.last.json` 解除武装，不影响后续正常游玩）：
+
+```json
+{"slot":6,"speed":5,"warmupSeconds":1.5,"measureSeconds":8.0,"quitAfter":true,"outputFileName":"last_benchmark_report.txt"}
+```
+
+- **验证指标与实测基线**：详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#6-v01-实机热点实测基线0512约-75007979-人口) 与 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#4-价值验证方案)。

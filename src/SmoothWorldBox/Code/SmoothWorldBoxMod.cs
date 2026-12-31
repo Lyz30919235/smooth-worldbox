@@ -31,6 +31,7 @@ namespace SmoothWorldBox
             PerfCollector.Initialize();
             BenchmarkRunner.Initialize();
             DiagnosticWindow.Initialize();
+            AutoBenchmarkRunner.Initialize(GetDeclaration()?.FolderPath);
 
             _harmonyGuard = new HarmonyGuard();
             LogInfo("SmoothWorldBox v0.1 initialized (waiting for PostInit conflict scan).");
@@ -69,6 +70,7 @@ namespace SmoothWorldBox
             SyncPilotStates();
             PerfCollector.OnUpdate();
             BenchmarkRunner.OnUpdate();
+            AutoBenchmarkRunner.OnUpdate();
         }
 
         private void OnGUI()
@@ -78,6 +80,7 @@ namespace SmoothWorldBox
 
         private void OnDestroy()
         {
+            AutoBenchmarkRunner.Shutdown();
             BenchmarkRunner.Cancel();
             ChunkBatchesPilot.RestoreDefaults();
             PerfCollector.Shutdown();

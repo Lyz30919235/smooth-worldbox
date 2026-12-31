@@ -33,9 +33,11 @@ namespace SmoothWorldBox.Diagnostics
 
     public static class BenchmarkRunner
     {
-        public const float WarmupSeconds = 1.5f;
-        public const float MeasureSeconds = 10.0f;
+        public const float DefaultWarmupSeconds = 1.5f;
+        public const float DefaultMeasureSeconds = 10.0f;
 
+        private static float _warmupSeconds = DefaultWarmupSeconds;
+        private static float _measureSeconds = DefaultMeasureSeconds;
         private static readonly List<float> CurrentFrames = new List<float>(1024);
         private static double _sumActorsMs;
         private static double _sumBuildingsMs;
@@ -50,6 +52,7 @@ namespace SmoothWorldBox.Diagnostics
         public static PhaseResult ResultB { get; private set; }
         public static PhaseResult ResultA2 { get; private set; }
         public static string LastSummary { get; private set; }
+        public static string BaselineHotspotsText { get; private set; }
 
         public static bool IsRunning =>
             Phase != BenchmarkPhase.Idle && Phase != BenchmarkPhase.Completed;
@@ -59,20 +62,31 @@ namespace SmoothWorldBox.Diagnostics
             Phase = BenchmarkPhase.Idle;
             _phaseTimer = 0f;
             _benchAcquired = false;
+            _warmupSeconds = DefaultWarmupSeconds;
+            _measureSeconds = DefaultMeasureSeconds;
+            BaselineHotspotsText = null;
             ClearAccumulators();
         }
 
         public static void Start()
+        {
+            Start(DefaultWarmupSeconds, DefaultMeasureSeconds);
+        }
+
+        public static void Start(float warmupSeconds, float measureSeconds)
         {
             if (IsRunning)
             {
                 return;
             }
 
+            _warmupSeconds = Mathf.Max(0.5f, warmupSeconds);
+            _measureSeconds = Mathf.Max(2.0f, measureSeconds);
             ResultA1 = null;
             ResultB = null;
             ResultA2 = null;
             LastSummary = null;
+            BaselineHotspotsText = null;
             ClearAccumulators();
 
             if (!_benchAcquired)
@@ -152,6 +166,7 @@ namespace SmoothWorldBox.Diagnostics
                     break;
                 case BenchmarkPhase.A1Measure:
                     ResultA1 = FinalizePhase("A1 (Vanilla)");
+                    BaselineHotspotsText = PerfCollector.BuildHotspotsSnapshotText("A1 Vanilla Baseline Hotspots");
                     EnterPhase(BenchmarkPhase.BWarmup);
                     break;
                 case BenchmarkPhase.BWarmup:
@@ -276,11 +291,11 @@ namespace SmoothWorldBox.Diagnostics
                 case BenchmarkPhase.A1Warmup:
                 case BenchmarkPhase.BWarmup:
                 case BenchmarkPhase.A2Warmup:
-                    return WarmupSeconds;
+                    return _warmupSeconds;
                 case BenchmarkPhase.A1Measure:
                 case BenchmarkPhase.BMeasure:
                 case BenchmarkPhase.A2Measure:
-                    return MeasureSeconds;
+                    return _measureSeconds;
                 default:
                     return 0f;
             }

@@ -244,6 +244,10 @@ namespace SmoothWorldBox.Diagnostics
             int buildings = GetBuildingCount();
             double actorsMs = GetBenchAverageMs("actors", "game_total");
             double usPerActor = actors > 0 ? (actorsMs * 1000.0 / actors) : 0.0;
+            string speedLabel = Config.time_scale_asset != null
+                ? $"{Config.time_scale_asset.id} (ticks={Config.time_scale_asset.ticks}, mult={Config.time_scale_asset.multiplier})"
+                : "n/a";
+            sb.AppendLine($"TimeScale: {speedLabel} | Paused: {Config.paused}");
             sb.AppendLine($"World: Actors={actors}, Buildings={buildings}");
             sb.AppendLine($"Frame: Avg={AvgFrameMs:F2} ms ({AvgFps:F1} FPS), P95={P95FrameMs:F2} ms, P99={P99FrameMs:F2} ms");
             sb.AppendLine($"Actors step: {actorsMs:F3} ms ({usPerActor:F2} us/actor/tick)");
@@ -262,9 +266,15 @@ namespace SmoothWorldBox.Diagnostics
                 sb.AppendLine($"- {f.Key}: {f.Status} (patches={f.AppliedPatchCount}, trips={f.TripCount}) {f.ConflictDetails} {f.LastError}".TrimEnd());
             }
 
-            AppendTopSection(sb, "game_total", 12);
-            AppendTopSection(sb, "actors", 15);
-            AppendTopSection(sb, "buildings", 8);
+            AppendTopSection(sb, "game_total", 15);
+            AppendTopSection(sb, "actors", 25);
+            AppendTopSection(sb, "buildings", 10);
+            AppendTopSection(sb, "chunks", 10);
+
+            if (!string.IsNullOrEmpty(BenchmarkRunner.BaselineHotspotsText))
+            {
+                sb.AppendLine(BenchmarkRunner.BaselineHotspotsText);
+            }
 
             if (BenchmarkRunner.LastSummary != null)
             {
@@ -272,6 +282,18 @@ namespace SmoothWorldBox.Diagnostics
                 sb.AppendLine(BenchmarkRunner.LastSummary);
             }
 
+            return sb.ToString();
+        }
+
+        public static string BuildHotspotsSnapshotText(string header)
+        {
+            StringBuilder sb = new StringBuilder(2048);
+            sb.AppendLine($"=== {header} ===");
+            sb.AppendLine($"Actors={GetActorCount()}, Buildings={GetBuildingCount()}");
+            AppendTopSection(sb, "game_total", 15);
+            AppendTopSection(sb, "actors", 25);
+            AppendTopSection(sb, "buildings", 10);
+            AppendTopSection(sb, "chunks", 10);
             return sb.ToString();
         }
 
