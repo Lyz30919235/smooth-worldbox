@@ -22,19 +22,22 @@
 - **决定**：不追求绝对原创，也不因已有先例轻易否定方向；通过深度拆解最接近方案的思路与局限，以**新增价值、清晰差异和可验证办法**判断推进价值；若确实高度重合须诚实指出并给出调整路径（详见 [../../AGENTS.md](../../AGENTS.md#4-创意评估与创新性检查原则)）。
 - **影响范围**：模组架构设计、功能取舍与阶段评审。
 
+### `DEC-004`：高 Mod 兼容性优先与技术路线确认
+- **日期**：`2026-12-31`
+- **来源**：用户明确指示（“要求与 mod 高兼容”）
+- **决定**：将**高 Mod 兼容性**确立为核心架构约束；采纳「原生并行管线对齐 + 白箱多核诊断 + Harmony 冲突自动探测与动态降级 + 逐模块异常熔断回退」的渐进路线（原 `PROP-001` 升格）。拒绝 `RimThreaded` 式强侵入全量接管主循环方案。
+- **影响范围**：并行子系统选型、Harmony 补丁边界、冲突自检与降级策略（技术依据见 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md) 与 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)）。
+
+### `DEC-005`：允许在用户态安装 `.NET 8 SDK` 与 `ilspycmd`
+- **日期**：`2026-12-31`
+- **来源**：用户明确指示（“允许”）
+- **决定**：在本地开发环境用户目录（`$HOME/.dotnet` 与 `$HOME/.dotnet/tools`）安装 `.NET 8 SDK` 与 `ilspycmd`，用于定向反编译 `game_refs/` 中的原版程序集及后续 C# 模组构建；反编译产物置于仓库外的临时目录，不入库。
+- **影响范围**：本地开发环境工具链与反编译审计流程（见 [RUNBOOK.md](RUNBOOK.md)）。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）
 
-### `PROP-001`：推荐技术路线 — 原生管线对齐 + 白箱诊断 + 冲突自动降级
-- **状态**：**建议，待用户确认**
-- **概要**：鉴于本地 `Assembly-CSharp.dll` 已确认 WorldBox `0.51.x` 内置了 `JobManagerBase` / `BatchActors` / `ParallelJobsUpdater` / `applyParallelResults` 并行骨架，建议优先走「渐进式、原生对齐、白箱可观测、冲突自动熔断回退」路线（而非 `RimThreaded` 式全量锁改造）。完整论证与阶段路线见 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md)。
-- **备选**：激进深改路线（接管核心 Tick 强行多线程 + 细粒度锁），理论多核上限更高，但死锁与第三方 Mod 冲突风险显著增大。
-
 ### `PROP-002`：项目命名、Mod ID、开源协议与 Git 远端仓库
-- **状态**：**待用户决定**
-- **待决项**：正式模组名、NML Mod ID、是否开源及许可证类型、Git 远端仓库 URL 与提交作者信息（`user.name` / `user.email`）。
-
-### `PROP-003`：WSL 开发环境安装 `.NET SDK` 与反编译工具
-- **状态**：**待用户授权**
-- **概要**：当前环境缺少 `.NET SDK` 与 `ilspycmd` / `monodis`；下一阶段深度分析原版并行实现与编译 C# 模组前需补齐。
+- **状态**：**部分已确认，其余待用户决定**
+- **说明**：仓库本地提交用户名已按用户指示配置（具体值仅存本地 `.git/config`，不写入文档）。仍待用户提供：**Git 远端仓库 URL**、正式模组名、NML Mod ID、是否开源及许可证类型。

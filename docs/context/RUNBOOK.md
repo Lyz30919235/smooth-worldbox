@@ -5,8 +5,7 @@
 ## 前置条件
 
 - 已安装 Steam 版 WorldBox `0.51.x` 与 NeoModLoader `1.2.0.1`。
-- 已安装 `git`、`python3`。
-- 后续开发与反编译阶段另需 `.NET SDK` 与 `ilspycmd`（当前**未安装**，见 [MAP.md](MAP.md#4-本地开发工具链状态)）。
+- 已安装 `git`、`python3`、`.NET 8 SDK`（`$HOME/.dotnet`）与 `ilspycmd 9.0.0.7889`（`$HOME/.dotnet/tools`，需设置 `DOTNET_ROOT="$HOME/.dotnet"`，见 [MAP.md](MAP.md#4-本地开发工具链状态)）。
 
 ## 流程 1：从本地 Steam 同步参考程序集到 `game_refs/`
 
@@ -48,13 +47,20 @@ git commit -m "<简洁清晰的中文或英文提交说明>"
 git push origin main   # 仅在已配置 origin 远端后执行
 ```
 
-## 流程 3：反编译原版并行管线与编译模组（占位）
+## 流程 3：定向反编译原版并行管线与编译模组
 
-- **状态**：**未执行（工具链未安装，源码目录 `src/` 尚未建立）**。
-- **预期步骤（待 `.NET SDK` 与 `ilspycmd` 就绪后补充实际验证命令）**：
-  1. 按需反编译 `game_refs/NML/Assembly-CSharp-Publicized.dll` 中的特定类（`JobManagerBase`、`JobManagerActors`、`JobManagerBuildings`、`BatchActors`、`ParallelJobsUpdater`、`ParallelChunks`、`AStarFinder`），避免整包输出污染仓库。
-  2. 在 `src/` 建立引用 `game_refs/` 的类库项目并编译生成 Mod 程序集。
-  3. 将构建产物部署至 NeoModLoader 规范目录进行实机加载测试。
+- **工具安装与定向反编译状态**：**已执行并验证（`2026-12-31`）** — 用户态安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（适配 .NET 8），已将 `Config`、`ParallelHelper`、`JobManagerBase`2、`BatchActors`、`BatchBuildings`、`DebugConfig`、`MapChunkManager`、`RegionPathFinder`、`AStarFinder`、`PathfinderTools`、`ActorManager`、`BuildingManager`、`MapBox` 等定向反编译至 `<SCRATCH_DIR>`（仓库外临时目录），审计结论见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
+- **模组编译与部署状态**：**未执行（源码目录 `src/` 尚未建立）**。
+
+```bash
+export DOTNET_ROOT="$HOME/.dotnet"
+export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
+# 按需定向反编译单个类型至仓库外临时目录（避免污染仓库）
+ilspycmd -r game_refs/Managed -r game_refs/NML -r game_refs/NML/Assemblies \
+  -t ParallelHelper game_refs/NML/Assembly-CSharp-Publicized.dll > "<SCRATCH_DIR>/ParallelHelper.cs"
+```
+
+- **后续编译与部署步骤（占位，待 `src/` 建立后补充）**：在 `src/` 建立引用 `game_refs/` 的类库项目并编译生成 Mod 程序集，再部署至 NeoModLoader 规范目录做实机加载测试。
 
 ## 流程 4：A/B/A 基准测试与稳定性浸泡测试（占位）
 

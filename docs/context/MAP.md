@@ -22,7 +22,7 @@
 | :--- | :--- | :--- | :--- |
 | 游戏名称 / Steam AppID | `WorldBox - God Simulator` / `1206560` | 本地 `appmanifest_1206560.acf` | 已核实（`2026-12-31`） |
 | Steam BuildID | `19962337` | 本地 `appmanifest_1206560.acf` | 已核实（`2026-12-31`） |
-| 游戏精确小版本号 | 目标 `0.51.x`（如 `0.51.2`） | `Assembly-CSharp.dll` ASCII/UTF-16 简单检索未命中明确串 | **待核实** |
+| 游戏精确小版本号 | 资源最高版本 `0.51.2`（`Config.versionCodeText` 初始为空，运行时值待实机确认） | `globalgamemanagers` / `resources.assets` 与 `Config.cs` 反编译 | 部分核实（`2026-12-31`） |
 | Unity 引擎版本 | `2022.3.60f1`（Mono 运行时） | `worldbox_Data/globalgamemanagers` | 已核实（`2026-12-31`） |
 | NeoModLoader 版本 | `1.2.0.1`（`0.51.+`） | 本地模组目录名；`NML/commit` 为 `02266fe8185d940c4065185de0a117c18975cf09` | 已核实（`2026-12-31`） |
 | 关键游戏 Managed DLL | `Assembly-CSharp.dll`（含 `.pdb`）、`Assembly-CSharp-firstpass.dll`（含 `.pdb`）、`UnityEngine.CoreModule.dll`、`Unity.Mathematics.dll` | `game_refs/Managed/`（共 164 个文件） | 已核实（`2026-12-31`） |
@@ -46,11 +46,11 @@
 | :--- | :--- |
 | `git` | 已安装 |
 | `python3` | 已安装 |
-| `dotnet` SDK（含 Windows 侧常见默认路径检查） | **未安装** |
-| `mono` / `monodis` / `ilspycmd` | **未安装** |
-| `gh`（GitHub CLI） | **未安装** |
-| `~/.gitconfig` | **不存在（待配置提交身份）** |
+| `dotnet` SDK | **已安装**（`8.0.428`，位于 `$HOME/.dotnet`） |
+| `ilspycmd` | **已安装**（`9.0.0.7889`，位于 `$HOME/.dotnet/tools`，运行需 `DOTNET_ROOT="$HOME/.dotnet"`） |
+| `mono` / `monodis` / `gh` | **未安装** |
+| Git 提交身份 | 仓库本地 `.git/config` 已配置（未改全局 `~/.gitconfig`）；远端 `origin` **未配置** |
 
 ## 5. 原版并行相关符号索引
 
-从 `Assembly-CSharp.dll` 符号扫描提取到的原版类/方法线索（`JobManagerBase`、`BatchActors`、`ParallelJobsUpdater`、`applyParallelResults`、`lockRegionsForAStarSearch` 等），完整列表与分析见 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#12-原版-051x-内置并行骨架一手符号证据)。
+原版并行管线（`JobManagerBase`、`BatchActors`、`BatchBuildings`、`MapChunkManager`、`AStarFinder`、`RegionPathFinder` 等）的完整反编译实证与高 Mod 兼容性分级，权威来源见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。

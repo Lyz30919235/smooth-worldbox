@@ -18,4 +18,5 @@
 | 查看已确认决策与待用户确认的建议 | [docs/context/DECISIONS.md](docs/context/DECISIONS.md) | 涉及技术路线或命名/范围选择时读 |
 | 排查 Unity 线程红线、原版并行冲突、Mod 兼容性与验证缺口 | [docs/context/RISKS.md](docs/context/RISKS.md) | 涉及并行改造、补丁注入或发布时读 |
 | 查阅竞品拆解、原版 `Assembly-CSharp.dll` 并行符号证据与创新性评估 | [docs/research/IDEA_AND_INNOVATION.md](docs/research/IDEA_AND_INNOVATION.md) | 讨论方案设计、差异化与验证指标时读 |
+| 查阅 WorldBox `0.51.x` 原版并行管线反编译实证、寻路锁分析与高 Mod 兼容性边界 | [docs/research/VANILLA_PARALLEL_AUDIT.md](docs/research/VANILLA_PARALLEL_AUDIT.md) | 确定 v0.1/v0.2 切入点与补丁边界时读 |
 | 追溯已归档的历史过程或旧快照 | [docs/context/history/README.md](docs/context/history/README.md) | 需要追溯时先检索索引再按需读取 |

@@ -27,7 +27,7 @@
 - **寻路与锁**：`AStarFinder`、`AStarParam`、`PathFinder`、`PathFinderResult`、`RegionPathFinder`、`lockRegionsForAStarSearch`。
 - **关键缺失**：`Managed/` 中**不存在** `Unity.Burst`、`Unity.Jobs`、`Unity.Collections` 包，说明原版使用的是托管层 .NET 并行原语（如 `Parallel.For` / `ParallelOptions`），而非 Unity Burst/ECS 体系。
 
-> **重要说明（待核实）**：目前仅确认了上述符号**存在**，尚未反编译方法体确认原版哪些步骤默认开启并行、哪些默认关闭、是否存在锁争用（如 `lockRegionsForAStarSearch`）或过度同步开销。
+> **审计更新（`2026-12-31`）**：已完成上述核心类的定向反编译审计，查明了原版已并行与仍串行的精确清单、寻路静态状态陷阱及高 Mod 兼容性分级，详见 [VANILLA_PARALLEL_AUDIT.md](VANILLA_PARALLEL_AUDIT.md)（实机运行时 Profiler 采样仍待 v0.1 开展）。
 
 ### 1.3 同类 Unity C# 模拟游戏的经典开源架构参考
 
