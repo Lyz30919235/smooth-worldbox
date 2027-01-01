@@ -87,26 +87,31 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyMapUnitLayer,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyMapUnitLayer,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionClear,
                     companionUpdatePixels,
                     companionIsAlive,
                     companionIsSapient,
                     companionIsKingdomCiv,
                     companionHasCulture,
-                    companionHasClan))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeyMapUnitLayer, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(MapUnitLayerPilot), nameof(UpdateDirtyPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyMapUnitLayer, target, prefix: prefix);
+                    companionHasClan
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(MapUnitLayerPilot), nameof(UpdateDirtyPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableMapUnitLayer,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -117,8 +122,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool UpdateDirtyPrefix(UnitLayer __instance, float pElapsed)
+        private static bool UpdateDirtyPrefix(UnitLayer __instance, float pElapsed, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyMapUnitLayer,
                     ModSettings.EffectiveMapUnitLayer))
@@ -164,7 +174,11 @@ namespace SmoothWorldBox.Pilots
 
                 for (int i = 0; i < prevTiles.Count; i++)
                 {
-                    pixels[prevTiles[i].data.tile_id] = colorClear;
+                    WorldTile pt = prevTiles[i];
+                    if (pt != null && (uint)pt.data.tile_id < (uint)pixels.Length)
+                    {
+                        pixels[pt.data.tile_id] = colorClear;
+                    }
                 }
                 prevTiles.Clear();
 
@@ -191,8 +205,8 @@ namespace SmoothWorldBox.Pilots
 
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     for (int i = start; i < end; i++)
                     {
                         Actor actor = simpleList[i];
@@ -204,7 +218,17 @@ namespace SmoothWorldBox.Pilots
                         }
 
                         WorldTile tile = actor.current_tile;
+                        if (tile == null)
+                        {
+                            entries[i] = default;
+                            continue;
+                        }
                         int tileId = tile.data.tile_id;
+                        if ((uint)tileId >= (uint)pixels.Length)
+                        {
+                            entries[i] = default;
+                            continue;
+                        }
                         if (!actor.isAlive())
                         {
                             entries[i] = new UnitPixelEntry { Tile = tile, TileId = tileId, Color = deadColor, Flags = 3 };
@@ -291,14 +315,18 @@ namespace SmoothWorldBox.Pilots
                     }
 
                     WorldTile tile = entries[i].Tile;
-                    prevTiles.Add(tile);
-                    if ((flags & 2) != 0)
+                    int tileId = entries[i].TileId;
+                    if (tile != null && (uint)tileId < (uint)pixels.Length)
                     {
-                        pixels[entries[i].TileId] = entries[i].Color;
-                    }
-                    else if ((flags & 4) != 0)
-                    {
-                        pixels[entries[i].TileId] = ResolveColorMainThread(simpleList[i], showCulture, showClan, showAlliance);
+                        prevTiles.Add(tile);
+                        if ((flags & 2) != 0)
+                        {
+                            pixels[tileId] = entries[i].Color;
+                        }
+                        else if ((flags & 4) != 0)
+                        {
+                            pixels[tileId] = ResolveColorMainThread(simpleList[i], showCulture, showClan, showAlliance);
+                        }
                     }
                     entries[i].Tile = null;
                 }

@@ -67,22 +67,27 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyQsFamilyIcons,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyQsFamilyIcons,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionDraw,
                     companionGetActorAsset,
-                    companionIsAlive))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeyQsFamilyIcons, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(QuantumFamilyIconsPilot), nameof(DrawFamilySpeciesIconsPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyQsFamilyIcons, target, prefix: prefix);
+                    companionIsAlive
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(QuantumFamilyIconsPilot), nameof(DrawFamilySpeciesIconsPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableQsFamilyIcons,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -93,8 +98,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool DrawFamilySpeciesIconsPrefix(QuantumSpriteAsset pAsset)
+        private static bool DrawFamilySpeciesIconsPrefix(QuantumSpriteAsset pAsset, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyQsFamilyIcons,
                     ModSettings.EffectiveQsFamilyIcons))
@@ -136,8 +146,8 @@ namespace SmoothWorldBox.Pilots
 
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     List<VisibleFamilyEntry> local = results[w];
                     local.Clear();
 

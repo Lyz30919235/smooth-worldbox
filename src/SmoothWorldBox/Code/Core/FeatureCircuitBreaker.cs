@@ -106,8 +106,21 @@ namespace SmoothWorldBox.Core
             }
         }
 
+        public static void SetAppliedPatchCount(string key, int count)
+        {
+            lock (SyncLock)
+            {
+                if (Records.TryGetValue(key, out FeatureRecord rec))
+                {
+                    rec.AppliedPatchCount = count < 0 ? 0 : count;
+                }
+            }
+        }
+
         public static void MarkConflict(string key, string conflictDetails)
         {
+            bool shouldLog = false;
+            string details = conflictDetails ?? string.Empty;
             lock (SyncLock)
             {
                 if (!Records.TryGetValue(key, out FeatureRecord rec))
@@ -115,12 +128,46 @@ namespace SmoothWorldBox.Core
                     return;
                 }
 
-                rec.Status = FeatureStatus.DegradedByConflict;
-                rec.ConflictDetails = string.IsNullOrEmpty(rec.ConflictDetails)
-                    ? conflictDetails
-                    : rec.ConflictDetails + "; " + conflictDetails;
+                if (rec.Status != FeatureStatus.DegradedByConflict || !string.Equals(rec.ConflictDetails, details, StringComparison.Ordinal))
+                {
+                    rec.Status = FeatureStatus.DegradedByConflict;
+                    rec.ConflictDetails = details;
+                    shouldLog = true;
+                }
             }
-            SmoothWorldBoxMod.LogWarning($"[HarmonyGuard] Feature '{key}' degraded to vanilla due to conflict: {conflictDetails}");
+
+            if (shouldLog)
+            {
+                SmoothWorldBoxMod.LogWarning($"[HarmonyGuard] Feature '{key}' degraded to vanilla due to conflict: {details}");
+            }
+        }
+
+        public static void ClearConflict(string key, bool userEnabled)
+        {
+            FeatureStatus restored = FeatureStatus.Inactive;
+            int patchCount = 0;
+            bool changed = false;
+            lock (SyncLock)
+            {
+                if (!Records.TryGetValue(key, out FeatureRecord rec))
+                {
+                    return;
+                }
+
+                if (rec.Status == FeatureStatus.DegradedByConflict)
+                {
+                    rec.ConflictDetails = string.Empty;
+                    rec.Status = userEnabled ? FeatureStatus.Active : FeatureStatus.DisabledByUser;
+                    restored = rec.Status;
+                    patchCount = rec.AppliedPatchCount;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                SmoothWorldBoxMod.LogInfo($"[HarmonyGuard] Conflict cleared for '{key}', restored to {restored} (patches={patchCount}).");
+            }
         }
 
         public static void Trip(string key, Exception ex)
@@ -179,6 +226,24 @@ namespace SmoothWorldBox.Core
 
                 return rec.Status == FeatureStatus.DegradedByConflict
                     || rec.Status == FeatureStatus.TrippedByException;
+            }
+        }
+
+        public static bool IsDegraded(string key)
+        {
+            lock (SyncLock)
+            {
+                return Records.TryGetValue(key, out FeatureRecord rec)
+                    && rec.Status == FeatureStatus.DegradedByConflict;
+            }
+        }
+
+        public static bool IsTripped(string key)
+        {
+            lock (SyncLock)
+            {
+                return Records.TryGetValue(key, out FeatureRecord rec)
+                    && rec.Status == FeatureStatus.TrippedByException;
             }
         }
 

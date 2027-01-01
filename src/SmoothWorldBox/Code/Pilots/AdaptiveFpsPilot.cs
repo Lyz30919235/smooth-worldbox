@@ -34,7 +34,31 @@ namespace SmoothWorldBox.Pilots
 
         public static void RegisterPatches(HarmonyGuard guard)
         {
-            // Detect known competing 120FPS mod assemblies.
+            MethodInfo setVsync = typeof(PlayerConfig).GetMethod(
+                "setVsync",
+                AllStatic,
+                null,
+                new[] { typeof(bool) },
+                null);
+
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyAdaptiveFps,
+                Targets = Array.Empty<MethodBase>(),
+                Companions = new MethodBase[] { setVsync },
+                Specs = Array.Empty<PatchSpec>(),
+                CustomConflictCheck = DetectCompetingFpsAssembly,
+                IsUserEnabled = () => ModSettings.EnableAdaptiveFps,
+                OnHotDegraded = RestoreVanillaFrameRate
+            });
+
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyAdaptiveFps,
+                ModSettings.EnableAdaptiveFps ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+        }
+
+        private static string DetectCompetingFpsAssembly()
+        {
             Assembly[] loaded = AppDomain.CurrentDomain.GetAssemblies();
             for (int i = 0; i < loaded.Length; i++)
             {
@@ -46,28 +70,11 @@ namespace SmoothWorldBox.Pilots
 
                 if (asmName.IndexOf("OneHundredTwentyFPS", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    FeatureCircuitBreaker.MarkConflict(
-                        FeatureCircuitBreaker.KeyAdaptiveFps,
-                        $"External FPS mod assembly detected: {asmName}");
-                    return;
+                    return $"External FPS mod assembly detected: {asmName}";
                 }
             }
 
-            MethodInfo setVsync = typeof(PlayerConfig).GetMethod(
-                "setVsync",
-                AllStatic,
-                null,
-                new[] { typeof(bool) },
-                null);
-
-            if (guard.HasAnyExternalPatches(FeatureCircuitBreaker.KeyAdaptiveFps, setVsync))
-            {
-                return;
-            }
-
-            FeatureCircuitBreaker.SetStatus(
-                FeatureCircuitBreaker.KeyAdaptiveFps,
-                ModSettings.EnableAdaptiveFps ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            return null;
         }
 
         public static void OnUpdate()

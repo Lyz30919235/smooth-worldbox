@@ -61,23 +61,28 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyMapEdgesRedraw,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyMapEdgesRedraw,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionAddDirty,
                     companionRedrawTile,
                     companionClear,
-                    companionUpdatePixels))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeyMapEdgesRedraw, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(MapEdgesRedrawPilot), nameof(RedrawPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyMapEdgesRedraw, target, prefix: prefix);
+                    companionUpdatePixels
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(MapEdgesRedrawPilot), nameof(RedrawPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableMapEdgesRedraw,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -88,8 +93,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool RedrawPrefix(WorldLayerEdges __instance)
+        private static bool RedrawPrefix(WorldLayerEdges __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyMapEdgesRedraw,
                     ModSettings.EffectiveMapEdgesRedraw))
@@ -163,8 +173,8 @@ namespace SmoothWorldBox.Pilots
                 ParallelOptions options = World.world.parallel_options;
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     for (int i = start; i < end; i++)
                     {
                         RedrawChunk(arr[i], pixels);
@@ -196,7 +206,15 @@ namespace SmoothWorldBox.Pilots
             for (int i = 0; i < len; i++)
             {
                 WorldTile tile = tiles[i];
+                if (tile == null)
+                {
+                    continue;
+                }
                 int tileId = tile.data.tile_id;
+                if ((uint)tileId >= (uint)pixels.Length)
+                {
+                    continue;
+                }
                 pixels[tileId] = clear;
 
                 TileTypeBase tileType = tile.Type;

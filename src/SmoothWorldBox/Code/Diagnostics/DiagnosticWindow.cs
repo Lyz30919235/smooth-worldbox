@@ -62,8 +62,8 @@ namespace SmoothWorldBox.Diagnostics
 
             bool zh = ModSettings.UseChineseUI;
             string title = zh
-                ? "SmoothWorldBox v0.5 白箱诊断 (F10 关闭)"
-                : "SmoothWorldBox v0.5 Diagnostics (F10 Close)";
+                ? "SmoothWorldBox v0.5.1 白箱诊断 (F10 关闭)"
+                : "SmoothWorldBox v0.5.1 Diagnostics (F10 Close)";
             _windowRect = GUI.Window(91042, _windowRect, DrawWindowContents, title);
         }
 

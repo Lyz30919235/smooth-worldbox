@@ -30,7 +30,7 @@ namespace SmoothWorldBox.Pilots
             public bool IsMob;
             public EnemyFinderData[] DefaultSlots = Array.Empty<EnemyFinderData>();
             public readonly List<int> DirtyDefaultSlots = new List<int>(64);
-            public readonly Dictionary<int, EnemyFinderData> OtherRangeDict = new Dictionary<int, EnemyFinderData>(8);
+            public readonly Dictionary<long, EnemyFinderData> OtherRangeDict = new Dictionary<long, EnemyFinderData>(8);
             public readonly Dictionary<long, sbyte> EnemyCache = new Dictionary<long, sbyte>(32);
 
             public void EnsureSlotCapacity(int chunkCount)
@@ -69,9 +69,13 @@ namespace SmoothWorldBox.Pilots
                 EnemyCache.Clear();
             }
 
-            public void Dispose()
+            public void Dispose(bool releaseLargeSlots = false)
             {
                 Clear();
+                if (releaseLargeSlots && DefaultSlots.Length > 2048)
+                {
+                    DefaultSlots = Array.Empty<EnemyFinderData>();
+                }
                 Kingdom = null;
             }
         }
@@ -119,9 +123,14 @@ namespace SmoothWorldBox.Pilots
             MethodInfo compAddBlds = typeof(EnemyFinderData).GetMethod("addEnemyList", AllInstance, null, new[] { typeof(List<Building>) }, null);
             MethodInfo compIsEnemy = typeof(Kingdom).GetMethod("isEnemy", AllInstance, null, new[] { typeof(Kingdom) }, null);
             MethodInfo compGetCivWild = typeof(KingdomManager).GetMethod("getCivOrWildViaID", AllInstance, null, new[] { typeof(long) }, null);
+            MethodInfo compFindTarget = typeof(BaseSimObject).GetMethod("findEnemyObjectTarget", AllInstance, null, new[] { typeof(bool) }, null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyEnemiesFinderFast,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyEnemiesFinderFast,
+                Targets = new MethodBase[] { targetFind, targetClear, targetDispose },
+                Companions = new MethodBase[]
+                {
                     compGetContainer,
                     compGetData,
                     compCheckRange,
@@ -129,40 +138,31 @@ namespace SmoothWorldBox.Pilots
                     compAddActors,
                     compAddBlds,
                     compIsEnemy,
-                    compGetCivWild))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(
-                    FeatureCircuitBreaker.KeyEnemiesFinderFast,
-                    targetFind,
-                    targetClear,
-                    targetDispose))
-            {
-                return;
-            }
-
-            guard.TryPatchSafely(
-                FeatureCircuitBreaker.KeyEnemiesFinderFast,
-                targetFind,
-                prefix: new HarmonyMethod(typeof(EnemiesFinderFastPilot), nameof(FindEnemiesFromPrefix)));
-            guard.TryPatchSafely(
-                FeatureCircuitBreaker.KeyEnemiesFinderFast,
-                targetClear,
-                prefix: new HarmonyMethod(typeof(EnemiesFinderFastPilot), nameof(ClearPrefix)));
-            guard.TryPatchSafely(
-                FeatureCircuitBreaker.KeyEnemiesFinderFast,
-                targetDispose,
-                prefix: new HarmonyMethod(typeof(EnemiesFinderFastPilot), nameof(DisposeAllPrefix)));
+                    compGetCivWild,
+                    compFindTarget
+                },
+                Specs = new[]
+                {
+                    new PatchSpec { Target = targetFind, Prefix = new HarmonyMethod(typeof(EnemiesFinderFastPilot), nameof(FindEnemiesFromPrefix)) },
+                    new PatchSpec { Target = targetClear, Prefix = new HarmonyMethod(typeof(EnemiesFinderFastPilot), nameof(ClearPrefix)) },
+                    new PatchSpec { Target = targetDispose, Prefix = new HarmonyMethod(typeof(EnemiesFinderFastPilot), nameof(DisposeAllPrefix)) }
+                },
+                IsUserEnabled = () => ModSettings.EnableEnemiesFinderFast,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
         {
+            ClearScratchInternal(releaseLargeSlots: true);
+        }
+
+        private static void ClearScratchInternal(bool releaseLargeSlots)
+        {
             for (int i = 0; i < ActiveContainers.Count; i++)
             {
                 FastContainer fc = ActiveContainers[i];
-                fc.Dispose();
+                fc.Dispose(releaseLargeSlots);
                 ContainerPool.Push(fc);
             }
             ActiveContainers.Clear();
@@ -170,8 +170,13 @@ namespace SmoothWorldBox.Pilots
             _frameCached = false;
         }
 
-        private static bool ClearPrefix()
+        private static bool ClearPrefix(bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (ActiveContainers.Count == 0 && !FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyEnemiesFinderFast,
                     ModSettings.EffectiveEnemiesFinderFast))
@@ -183,15 +188,7 @@ namespace SmoothWorldBox.Pilots
             {
                 long t0 = Stopwatch.GetTimestamp();
                 EnemiesFinder.counter_reused = 0;
-                for (int i = 0; i < ActiveContainers.Count; i++)
-                {
-                    FastContainer fc = ActiveContainers[i];
-                    fc.Dispose();
-                    ContainerPool.Push(fc);
-                }
-                ActiveContainers.Clear();
-                ContainerMap.Clear();
-                _frameCached = false;
+                ClearScratchInternal(releaseLargeSlots: false);
 
                 // Keep vanilla _cache_data clean if anything wrote to it directly.
                 if (EnemiesFinder._cache_data.Count > 0)
@@ -209,23 +206,33 @@ namespace SmoothWorldBox.Pilots
             }
             catch (Exception ex)
             {
-                ClearScratch();
+                ClearScratchInternal(releaseLargeSlots: true);
                 FeatureCircuitBreaker.Trip(FeatureCircuitBreaker.KeyEnemiesFinderFast, ex);
                 return true;
             }
         }
 
-        private static bool DisposeAllPrefix()
+        private static bool DisposeAllPrefix(bool __runOriginal)
         {
-            ClearScratch();
-            return true;
+            ClearScratchInternal(releaseLargeSlots: true);
+            return __runOriginal;
         }
 
-        private static bool FindEnemiesFromPrefix(WorldTile pTile, Kingdom pKingdom, int pChunkRange, ref EnemyFinderData __result)
+        private static bool FindEnemiesFromPrefix(WorldTile pTile, Kingdom pKingdom, int pChunkRange, ref EnemyFinderData __result, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyEnemiesFinderFast,
                     ModSettings.EffectiveEnemiesFinderFast))
+            {
+                return true;
+            }
+
+            if (pTile == null || pTile.chunk == null || pKingdom == null)
             {
                 return true;
             }
@@ -268,7 +275,7 @@ namespace SmoothWorldBox.Pilots
                 }
                 else
                 {
-                    int key = chunkId * 10000 + range;
+                    long key = ((long)chunkId << 20) | ((uint)range & 0xFFFFFu);
                     if (container.OtherRangeDict.TryGetValue(key, out value))
                     {
                         EnemiesFinder.counter_reused++;

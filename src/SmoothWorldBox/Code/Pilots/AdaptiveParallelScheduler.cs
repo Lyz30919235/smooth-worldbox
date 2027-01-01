@@ -69,17 +69,37 @@ namespace SmoothWorldBox.Pilots
             if (sharedStub)
             {
                 SmoothWorldBoxMod.LogInfo("[AdaptiveParallel] Mono generic sharing detected; patching shared updateBaseJobsParallel once.");
-                guard.TryPatchSafely(FeatureCircuitBreaker.KeyAdaptiveParallel, actorsMethod, prefix: prefix);
+                guard.RegisterFeaturePlan(new FeaturePatchPlan
+                {
+                    FeatureKey = FeatureCircuitBreaker.KeyAdaptiveParallel,
+                    Targets = new MethodBase[] { actorsMethod },
+                    Specs = new[] { new PatchSpec { Target = actorsMethod, Prefix = prefix } },
+                    IsUserEnabled = () => ModSettings.EnableAdaptiveParallel
+                });
             }
             else
             {
-                guard.TryPatchSafely(FeatureCircuitBreaker.KeyAdaptiveParallel, actorsMethod, prefix: prefix);
-                guard.TryPatchSafely(FeatureCircuitBreaker.KeyAdaptiveParallel, buildingsMethod, prefix: prefix);
+                guard.RegisterFeaturePlan(new FeaturePatchPlan
+                {
+                    FeatureKey = FeatureCircuitBreaker.KeyAdaptiveParallel,
+                    Targets = new MethodBase[] { actorsMethod, buildingsMethod },
+                    Specs = new[]
+                    {
+                        new PatchSpec { Target = actorsMethod, Prefix = prefix },
+                        new PatchSpec { Target = buildingsMethod, Prefix = prefix }
+                    },
+                    IsUserEnabled = () => ModSettings.EnableAdaptiveParallel
+                });
             }
         }
 
-        private static bool Prefix_UpdateBaseJobsParallel(object __instance, float pElapsed)
+        private static bool Prefix_UpdateBaseJobsParallel(object __instance, float pElapsed, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (FeatureCircuitBreaker.IsDegradedOrTripped(FeatureCircuitBreaker.KeyAdaptiveParallel))
             {
                 return true;

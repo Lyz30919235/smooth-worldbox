@@ -118,27 +118,36 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyMetaHistory,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyMetaHistory,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     compDbInsert,
                     compWorldStart,
                     compCheckHome,
-                    compIsAlive))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeyMetaHistory, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(MetaHistoryCollectPilot), nameof(UpdateMetaHistoryPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaHistory, target, prefix: prefix);
+                    compIsAlive
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(MetaHistoryCollectPilot), nameof(UpdateMetaHistoryPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableMetaHistory
+            });
         }
 
-        private static bool UpdateMetaHistoryPrefix(MapBox __instance)
+        private static bool UpdateMetaHistoryPrefix(MapBox __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyMetaHistory,
                     ModSettings.EffectiveMetaHistory))

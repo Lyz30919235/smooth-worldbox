@@ -60,35 +60,35 @@ namespace SmoothWorldBox.Pilots
                 new[] { typeof(bool) },
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeySimZonesClear,
-                    companionTileClear,
-                    companionChunkClear,
-                    companionContainerReset))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(
-                    FeatureCircuitBreaker.KeySimZonesClear,
-                    targetClearTiles,
-                    targetClearChunks))
-            {
-                return;
-            }
-
             HarmonyMethod tilesPrefix = new HarmonyMethod(typeof(SimZonesClearPilot), nameof(ClearTileUnitsPrefix));
             HarmonyMethod chunksPrefix = new HarmonyMethod(typeof(SimZonesClearPilot), nameof(ClearChunkObjectsPrefix));
 
-            if (!guard.TryPatchSafely(FeatureCircuitBreaker.KeySimZonesClear, targetClearTiles, prefix: tilesPrefix))
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
             {
-                return;
-            }
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeySimZonesClear, targetClearChunks, prefix: chunksPrefix);
+                FeatureKey = FeatureCircuitBreaker.KeySimZonesClear,
+                Targets = new MethodBase[] { targetClearTiles, targetClearChunks },
+                Companions = new MethodBase[]
+                {
+                    companionTileClear,
+                    companionChunkClear,
+                    companionContainerReset
+                },
+                Specs = new[]
+                {
+                    new PatchSpec { Target = targetClearTiles, Prefix = tilesPrefix },
+                    new PatchSpec { Target = targetClearChunks, Prefix = chunksPrefix }
+                },
+                IsUserEnabled = () => ModSettings.EnableSimZonesClear
+            });
         }
 
-        private static bool ClearTileUnitsPrefix(SimObjectsZones __instance)
+        private static bool ClearTileUnitsPrefix(SimObjectsZones __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeySimZonesClear,
                     ModSettings.EffectiveSimZonesClear))
@@ -112,8 +112,8 @@ namespace SmoothWorldBox.Pilots
 
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     for (int i = start; i < end; i++)
                     {
                         tiles[i].clearUnits();
@@ -132,8 +132,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool ClearChunkObjectsPrefix(bool pForceClearBuildings)
+        private static bool ClearChunkObjectsPrefix(bool pForceClearBuildings, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeySimZonesClear,
                     ModSettings.EffectiveSimZonesClear))
@@ -169,8 +174,8 @@ namespace SmoothWorldBox.Pilots
 
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     for (int i = start; i < end; i++)
                     {
                         MapChunk chunk = chunks[i];

@@ -1,12 +1,27 @@
 # NOW.md — 当前状态与下一步
 
-> 最后更新：`2027-01-01`（对象：完成 SmoothWorldBox v0.5 世界循环无损深挖、`diff=0` 严格等价验证、`buildings_components` 诚实淘汰、大/小人口多轮对照压测、4+1 冲突探针与 36 项配置 1:1 文档同步）
+> 最后更新：`2027-01-01`（对象：完成 SmoothWorldBox v0.5.1 双真实第三方大 Mod——`TidesAndCities 0.38.0` 与 `DiplomacyOverhaul v0.18.0`——实战兼容性深度审计、三阶段动态冲突复检与热摘除/恢复加固、`1536×1536` 超大地图边界压测及 8 组全矩阵实机验收）
 
 ## 当前目标
 
-完成 **SmoothWorldBox v0.5** 交付收口（文档同步、一致性/隐私/断链校验、Git 提交并推送至 GitHub `main`），并确保本地游戏已部署纯净可玩的 v0.5（同时完整保留第三方 `120FPS` Mod 共存）。
+完成 **SmoothWorldBox v0.5.1** 交付收口（文档同步、36 项配置 1:1 / 隐私 / 断链核验、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.5.1`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 及原有 Mod。
 
 ## 已核实进展
+
+- **v0.5.1 真实第三方大 Mod 深度兼容性加固与 8 组实机联调闭环**（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#11-v051-真实第三方大-mod-深度兼容性审计与实机联调实证tidesandcities-0380--diplomacyoverhaul-v0180)）：
+  - **核心守卫升级**：`FeatureCircuitBreaker` + `HarmonyGuard` 升级为声明式 `FeaturePatchPlan` + 三阶段复检（`PostInit` + `PostStartup` + 运行期 `1.5s` / `PostLoad`）+ 单子路径精准热摘除/恢复 + `DiplomacyOverhaul.Perf` fail-safe 软开关透传识别（`Opt.verify == false && Opt.<flag> == false`）；全 17 个 Pilot 接入 `bool __runOriginal` 短路防守，并补齐 `MetaDirtyBuildingsParallel`（`CityManager`/`WildKingdomsManager.beginChecksBuildings`）、`EnemiesFinderFastPilot`（`BaseSimObject.findEnemyObjectTarget(bool)`）与 `RegionPathCacheOptimizer`（原子预检 + `RegionPathFinder.startWave`）漏扫伴随方法。
+  - **超大地图（`1536×1536`）边界加固**：`EnemiesFinderFastPilot.OtherRangeDict` 升级为 64 位无碰撞复合键并在 `DisposeAll` 释放超大槽位；全部并行 Pilot 分片改为 64 位乘法并补充 `tile / chunk / zone / pixels.Length` 越界防护。
+  - **离线零警告构建**：版本号升至 `0.5.1`；`dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release --no-incremental` 达成 **`0 Warning(s), 0 Error(s)`**。
+  - **8 组实机联调矩阵（正常图形模式、只读 + SaveGuard，全 8 组 `trips=0`、零 SmoothWorldBox 异常）**：
+    - **A1**（`SWB + TAC + 120FPS`，6 号存档 2 轮）：全 16 默认模块 `Active`，整帧 **`-14.3% / -20.6%`**（均 **`-17.5%`**）；
+    - **A2**（14 号小人口）：`+0.1%`，零负优化；
+    - **A3**（`1536×1536` `tides_endless` 只读生成，`9,216` chunks，2,000 单位 / 106k–119k 建筑）：零越界/零 OOM，整帧 **`-14.4% (-2.92 ms)`**（`SimZones -76.9%`）；
+    - **B1**（`SWB + DO Perf=ON + 120FPS`，6 号存档 2 轮）：整帧 **`-9.5% / -10.8%`**（均 **`-10.2%`**）；
+    - **B2**（`ON→OFF→ON` 动态热恢复/热摘除探针 + `DO Perf=OFF` 2 轮）：三态往返 **`9/8/0 → 16/1/0 → 9/8/0`** 100% 通过，`Perf=OFF` 下整帧 **`-22.9% / -21.2%`**（均 **`-22.1%`**）；
+    - **B3**（`SWB + DO Perf=ON`，14 号小人口）：`0.0%`，零负优化；
+    - **C1**（**三方同开** `SWB + TAC + DO Perf=ON + 120FPS`，6 号存档 2 轮）：`9/8/0` 协同生效，整帧 **`-8.7% / -11.7%`**（均 **`-10.2%`**）；
+    - **C2**（**三方同开**，14 号小人口）：`+0.1%`，零负优化。
+  - **本地部署状态**：已部署纯净 `SmoothWorldBox v0.5.1`（无临时报告与触发文件残留），并按用户偏好在 `<WORLDBOX_STEAM_DIR>/Mods/` 保留 `SmoothWorldBox`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS`、`日式中文名` 共 5 个 Mod。
 
 - **v0.5 世界循环无损加速（`WorldTick` 4 条留存核心子路径 + 默认关闭 `FramePacing`）已完成全流程实证闭环**：
   - 在全部 v0.4 默认模块开启态下运行白箱探针并完成定向反编译，落地 `actors_fill_visible`、`fav_switcher_scan`、`meta_history_collect`、`enemies_finder_fast` 4 条严格等价核心子路径与默认关闭的 `adaptive_fps_unlock`（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#10-v05-世界循环无损深挖与诚实淘汰实证worldtick--framepacing)）；**诚实淘汰并彻底移除 `buildings_components`**（单路隔离两轮实测 `update_components +10.2% / +16.0%` 负优化）。
@@ -22,13 +37,13 @@
 
 ## 阻塞与缺口
 
-1. **真实多第三方玩法 Mod 整合包待覆盖**：已完成全部核心子路径的合成冲突探针与 `120FPS` 共存验证，尚未在同时安装多个主流 `0.51.x` 玩法 Mod 的玩家整合包中做长时联调。
-2. **超大规模（`>15,000` 人口）与高频跨国割地回放待补测**：已覆盖大人口（`~7,500`）与小人口（`<500`），超大规模存档仍待专项测试。
-3. **浏览器唤起动作人工目视确认**：按钮创建与 `guide.html` 合法 `file://` URI 已核实，待玩家在游戏内配置面板亲自点击确认默认浏览器拉起体验。
+1. **超大规模（`>15,000` 人口）与高频跨国割地长时回放待补测**：已覆盖大人口（`~7,500`）、小人口（`<500`）、`1536×1536` 超大地图（`2,000` 单位 / `~120k` 建筑）及 `TidesAndCities + DiplomacyOverhaul + 120FPS` 三方同开联调，超大规模人口档位仍待专项长时回归。
+2. **浏览器唤起动作人工目视确认**：按钮创建与 `guide.html` 合法 `file://` URI 已核实，待玩家在游戏内配置面板亲自点击确认默认浏览器拉起体验。
+3. **B1 单轮报告中 2 个 favorite 模块末态为 `Active` 的原因未取到独立日志**：B1 当时 `Player.log` 被后续轮次覆盖，未做推测；B2/B3/C1/C2 四组均稳定精准降级，B2 `ON→OFF→ON` 探针已验证热恢复与热摘除闭环可靠。
 
 ## 下一步
 
-1. 收集玩家真实多 Mod 整合包长时反馈与 `>15,000` 超大人口存档数据，按需评估后续调优方向。
+1. 收集玩家在 `TidesAndCities + DiplomacyOverhaul + SmoothWorldBox v0.5.1` 组合下的长时游玩反馈与 `>15,000` 超大人口存档数据，按需评估后续调优方向。
 
 ## 证据入口
 

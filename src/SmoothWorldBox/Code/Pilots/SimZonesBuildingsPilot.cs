@@ -73,25 +73,30 @@ namespace SmoothWorldBox.Pilots
                 new[] { typeof(Building) },
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeySimZonesBuildings,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeySimZonesBuildings,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionSetDirty,
                     companionAddBuilding,
                     companionAddDock,
                     companionIsUsable,
                     companionZoneAdd,
-                    companionZoneRemove))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeySimZonesBuildings, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(SimZonesBuildingsPilot), nameof(CheckBuildingsPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeySimZonesBuildings, target, prefix: prefix);
+                    companionZoneRemove
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(SimZonesBuildingsPilot), nameof(CheckBuildingsPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableSimZonesBuildings,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -106,8 +111,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool CheckBuildingsPrefix()
+        private static bool CheckBuildingsPrefix(bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeySimZonesBuildings,
                     ModSettings.EffectiveSimZonesBuildings))
@@ -171,8 +181,8 @@ namespace SmoothWorldBox.Pilots
 
                     Parallel.For(0, workerCount, options, workerIndex =>
                     {
-                        int start = workerIndex * dirtyCount / workerCount;
-                        int end = (workerIndex + 1) * dirtyCount / workerCount;
+                        int start = (int)((long)workerIndex * dirtyCount / workerCount);
+                        int end = (int)((long)(workerIndex + 1) * dirtyCount / workerCount);
                         List<Building> docks = _workerDocks[workerIndex];
                         docks.Clear();
                         int count = 0;

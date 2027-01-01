@@ -81,6 +81,17 @@
   3. **新增默认关闭可选 `adaptive_fps_unlock`**：轻载放开目标高刷、重载平滑退回 60；自动检测 `OneHundredTwentyFPS_NML` 等外部帧率 Mod 与 `PlayerConfig.setVsync` 补丁并降级为 `DegradedByConflict`。
 - **影响范围**：SmoothWorldBox v0.5 模块架构、`default_config.json`（36 项配置）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
 
+### `DEC-012`：SmoothWorldBox v0.5.1 三阶段动态冲突复检、单子路径热摘除/恢复与超大地图边界加固
+- **日期**：`2027-01-01`
+- **来源**：`TidesAndCities 0.38.0` 与 `DiplomacyOverhaul v0.18.0` 静态深度审计及 8 组实机联调矩阵（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#11-v051-真实第三方大-mod-深度兼容性审计与实机联调实证tidesandcities-0380--diplomacyoverhaul-v0180)）
+- **决定**：
+  1. 将 `HarmonyGuard` 升级为声明式 `FeaturePatchPlan` + 三阶段复检（`PostInit`、`PostStartup`、运行期 `1.5s` / `PostLoad`）+ 单子路径精准热摘除与恢复（绝不自动恢复 `TrippedByException`），消除加载顺序盲区。
+  2. 为 `DiplomacyOverhaul.Perf` 添加严格 fail-safe 的软开关透传识别白名单（仅当 `Opt.verify == false && Opt.<flag> == false` 时放行），全 17 个 Pilot Prefix 增加 `bool __runOriginal` 短路防守，杜绝双方同时停用或切换瞬间双打。
+  3. 补齐 `MetaDirtyBuildingsParallel`（`CityManager`/`WildKingdomsManager.beginChecksBuildings`）、`EnemiesFinderFastPilot`（`BaseSimObject.findEnemyObjectTarget(bool)`）与 `RegionPathCacheOptimizer`（原子预检 + `startWave`）漏扫伴随方法。
+  4. 加固 `1536×1536` 超大地图边界：`EnemiesFinderFastPilot.OtherRangeDict` 改用 64 位无碰撞复合键并在 `DisposeAll` 释放超大槽位，全并行 Pilot 分片改为 64 位乘法并补充 `tile / chunk / zone / pixels.Length` 边界防护。
+  5. 按用户偏好在本地 `<WORLDBOX_STEAM_DIR>/Mods/` 中保留 `SmoothWorldBox v0.5.1`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 及原有 Mod。
+- **影响范围**：SmoothWorldBox v0.5.1 冲突守卫、全部 17 个 Pilot、诊断压测器及共存文档。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）

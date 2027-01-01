@@ -9,8 +9,16 @@ namespace SmoothWorldBox
 {
     public class SmoothWorldBoxMod : BasicMod<SmoothWorldBoxMod>
     {
+        private const float PostStartupRecheckDelay = 1.0f;
+        private const float RuntimeRecheckInterval = 1.5f;
+
         private HarmonyGuard _harmonyGuard;
         private bool _patchesApplied;
+        private bool _postStartupRecheckDone;
+        private bool _wasLoading;
+        private float _startupElapsed;
+        private int _startupFrames;
+        private float _runtimeRecheckTimer;
 
         protected override void OnModLoad()
         {
@@ -97,7 +105,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.5 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.5.1 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -131,12 +139,7 @@ namespace SmoothWorldBox
             ConfigGuideButton.Install();
             SyncPilotStates();
 
-            FeatureRecord[] records = FeatureCircuitBreaker.GetSnapshot();
-            for (int i = 0; i < records.Length; i++)
-            {
-                FeatureRecord r = records[i];
-                LogInfo($"Feature [{r.Key}]: {r.Status} (patches={r.AppliedPatchCount})");
-            }
+            LogFeatureSnapshot();
         }
 
         private void Update()
@@ -146,11 +149,78 @@ namespace SmoothWorldBox
                 DiagnosticWindow.Toggle();
             }
 
+            if (_patchesApplied && _harmonyGuard != null)
+            {
+                float dt = Time.unscaledDeltaTime;
+                if (dt > 0f && dt < 5f)
+                {
+                    _startupElapsed += dt;
+                    _runtimeRecheckTimer += dt;
+                }
+                _startupFrames++;
+
+                bool loading = false;
+                try
+                {
+                    loading = SmoothLoader.isLoading();
+                }
+                catch
+                {
+                    loading = false;
+                }
+
+                if (!_postStartupRecheckDone && !loading && (_startupFrames >= 2 && _startupElapsed >= PostStartupRecheckDelay))
+                {
+                    _postStartupRecheckDone = true;
+                    _runtimeRecheckTimer = 0f;
+                    int changed = _harmonyGuard.ReevaluateAll("PostStartup");
+                    if (changed > 0)
+                    {
+                        LogInfo($"[HarmonyGuard] PostStartup re-check updated {changed} feature(s).");
+                        LogFeatureSnapshot();
+                    }
+                    else
+                    {
+                        LogInfo("[HarmonyGuard] PostStartup re-check completed (no state changes).");
+                    }
+                }
+                else if (_postStartupRecheckDone && _wasLoading && !loading)
+                {
+                    _runtimeRecheckTimer = 0f;
+                    int changed = _harmonyGuard.ReevaluateAll("PostLoad");
+                    if (changed > 0)
+                    {
+                        LogInfo($"[HarmonyGuard] PostLoad re-check updated {changed} feature(s).");
+                    }
+                }
+                else if (_postStartupRecheckDone && !loading && _runtimeRecheckTimer >= RuntimeRecheckInterval)
+                {
+                    _runtimeRecheckTimer = 0f;
+                    int changed = _harmonyGuard.ReevaluateAll("RuntimeCheck");
+                    if (changed > 0)
+                    {
+                        LogInfo($"[HarmonyGuard] RuntimeCheck updated {changed} feature(s).");
+                    }
+                }
+
+                _wasLoading = loading;
+            }
+
             SyncPilotStates();
             AdaptiveFpsPilot.OnUpdate();
             PerfCollector.OnUpdate();
             BenchmarkRunner.OnUpdate();
             AutoBenchmarkRunner.OnUpdate();
+        }
+
+        private static void LogFeatureSnapshot()
+        {
+            FeatureRecord[] records = FeatureCircuitBreaker.GetSnapshot();
+            for (int i = 0; i < records.Length; i++)
+            {
+                FeatureRecord r = records[i];
+                LogInfo($"Feature [{r.Key}]: {r.Status} (patches={r.AppliedPatchCount})");
+            }
         }
 
         private void OnGUI()

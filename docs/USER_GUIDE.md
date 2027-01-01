@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.5）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.5.1）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -20,7 +20,7 @@
 
 ## 2. 全部配置开关与参数注释（1:1 对照 `default_config.json`）
 
-> 所有布尔开关与数值滑块均可直接在 NML 配置面板或 F10 面板中热调节，**无需重启游戏**；其中冲突检测发生在启动期的 `PostInit` 阶段，如检测到其他 Mod 补丁冲突，受影响的单条子路径会自动零补丁降级。
+> 所有布尔开关与数值滑块均可直接在 NML 配置面板或 F10 面板中热调节，**无需重启游戏**；冲突检测采用 **三阶段动态复检**（`PostInit` 启动预检 + 首帧后 `PostStartup` 复检 + 运行期每 `1.5s` 与读档后低频复检），发现外部 Mod 补丁冲突即精准热摘除单条子路径，外部冲突解除后可自动热恢复。
 
 ### 2.1 分组一：`Diagnostics`（诊断面板）
 
@@ -108,14 +108,19 @@
 
 ---
 
-## 3. 冲突自动降级与 F10 状态徽章说明
+## 3. 冲突自动降级、动态热摘除/恢复与 F10 状态徽章说明
 
-SmoothWorldBox 在启动期 `PostInit` 阶段由 `HarmonyGuard` 对每个子路径的目标方法与全部伴随方法执行原子扫描，并在运行期由 `FeatureCircuitBreaker` 逐模块监控异常：
+SmoothWorldBox 通过 `HarmonyGuard` 在 `PostInit`、首帧后 `PostStartup` 以及运行期（每 `1.5s` 及读档完成后）对每个子路径的目标方法与全部伴随方法执行原子扫描，支持单子路径精准热摘除与热恢复，并在运行期由 `FeatureCircuitBreaker` 逐模块监控异常：
 
 - **`Active`**：该子路径正常启用，无外部冲突且零运行期异常。
 - **`DisabledByUser`**：你在配置面板或 F10 面板中手动关闭了该开关。
-- **`DegradedByConflict (patches=0)`**：启动期检测到其他 Mod 对该子路径的目标方法或伴随方法打了 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速。
-- **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑，避免游戏崩溃或存档损坏。
+- **`DegradedByConflict (patches=0)`**：检测到其他 Mod 对该子路径的目标方法或伴随方法存在生效中的 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子热摘除并降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速；当外部冲突（如 `DiplomacyOverhaul` 的 `vd_perf_enabled` 软开关）关闭后，将在约 `1.5s` 内自动热恢复为 `Active`。
+- **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑（永不自动恢复），避免游戏崩溃或存档损坏。
+
+> **真实第三方大 Mod 共存实测（v0.5.1，WorldBox `0.51.2`）**：
+> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：零直接冲突，全 16 个默认模块 `Active`；6 号大人口存档两轮整帧均值 **`-17.5%`**，`1536×1536` 超大地图（`9,216` chunks、`~120k` 建筑）零越界、整帧 **`-14.4%`**。
+> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启其自带 `vd_perf_enabled` 时自动精准降级 7 个重叠子路径、其余 9 个默认模块协同加速（整帧均值 **`-10.2%`**）；关闭 `vd_perf_enabled` 后约 `1.5s` 内自动热恢复全部 16 个默认模块（整帧均值 **`-22.1%`**）。
+> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-10.2%`**，14 号小人口存档稳定 `120.0 FPS` 零负优化。
 
 > **注（诚实淘汰记录）**：
 > - `cities`（`CityManager.update`，v0.3 实证）：纯统计段仅 `0.112 ms/f`，`updateCityStatus` 每帧仅 `1.61` 个脏城市且含非线程安全随机遍历，近半为高冲突玩法 AI，故不强行并行化。

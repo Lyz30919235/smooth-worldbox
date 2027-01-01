@@ -16,6 +16,11 @@ namespace SmoothWorldBox.Diagnostics
             WaitingForStartup,
             TriggerLoad,
             WaitingForLoad,
+            SpawnUnitsIfNeeded,
+            DoPerfProbeInit,
+            DoPerfProbeWaitOff,
+            DoPerfProbeWaitOn,
+            DoPerfForceOffWait,
             StartBenchmark,
             RunningBenchmark,
             Quitting,
@@ -72,9 +77,16 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _enemiesFinderFastOverride;
         private static bool _hasAdaptiveFpsOverride;
         private static bool _adaptiveFpsOverride;
+        private static string _generateMapSize = string.Empty;
+        private static int _spawnUnits;
+        private static bool _testDoPerfToggle;
+        private static bool _forceDoPerfOff;
+        private static bool _doPerfOrigSaved;
+        private static bool _doPerfOrigVal = true;
         private static bool _quitAfter = true;
 
         private static readonly StringBuilder MultiRoundLog = new StringBuilder(2048);
+        private static readonly StringBuilder ProbeLog = new StringBuilder(2048);
         private static float _globalTimer;
         private static float _stateTimer;
         private static bool _savedAutosavesFlag = true;
@@ -129,9 +141,16 @@ namespace SmoothWorldBox.Diagnostics
             _hasMetaHistoryOverride = false;
             _hasEnemiesFinderFastOverride = false;
             _hasAdaptiveFpsOverride = false;
+            _generateMapSize = string.Empty;
+            _spawnUnits = 0;
+            _testDoPerfToggle = false;
+            _forceDoPerfOff = false;
+            _doPerfOrigSaved = false;
+            _doPerfOrigVal = true;
             _autosavesDisabled = false;
             _savedUserSettings = false;
             MultiRoundLog.Clear();
+            ProbeLog.Clear();
 
             if (string.IsNullOrEmpty(modFolderPath))
             {
@@ -214,6 +233,14 @@ namespace SmoothWorldBox.Diagnostics
 
                     case AutoState.TriggerLoad:
                         ScrollWindow.hideAllEvent();
+                        if (!string.IsNullOrEmpty(_generateMapSize))
+                        {
+                            SmoothWorldBoxMod.LogInfo($"[AutoBench] Generating temporary read-only world size='{_generateMapSize}' (SaveGuard active)...");
+                            Config.customMapSize = _generateMapSize;
+                            World.world.generateNewMap();
+                            SetState(AutoState.WaitingForLoad);
+                            break;
+                        }
                         if (!SaveManager.slotExists(_slot))
                         {
                             WriteReportAndFinish($"ERROR: Save slot {_slot} does not exist.");
@@ -226,13 +253,71 @@ namespace SmoothWorldBox.Diagnostics
                         break;
 
                     case AutoState.WaitingForLoad:
-                        if (!SmoothLoader.isLoading() && _stateTimer >= 3.0f && PerfCollector.GetActorCount() > 0)
+                        bool isTempGen = !string.IsNullOrEmpty(_generateMapSize);
+                        float loadTimeout = isTempGen ? 180f : 60f;
+                        bool ready = !SmoothLoader.isLoading() && _stateTimer >= 3.0f && (isTempGen ? (MapBox.width > 0 && MapBox.height > 0) : PerfCollector.GetActorCount() > 0);
+                        if (ready)
                         {
+                            SetState(isTempGen && _spawnUnits > 0 ? AutoState.SpawnUnitsIfNeeded : (_testDoPerfToggle ? AutoState.DoPerfProbeInit : (_forceDoPerfOff ? AutoState.DoPerfForceOffWait : AutoState.StartBenchmark)));
+                        }
+                        else if (_stateTimer > loadTimeout)
+                        {
+                            WriteReportAndFinish($"ERROR: Timed out waiting for world ready after {loadTimeout:F0}s (size={MapBox.width}x{MapBox.height}, actors={PerfCollector.GetActorCount()}).");
+                        }
+                        break;
+
+                    case AutoState.SpawnUnitsIfNeeded:
+                        SpawnTestUnits(_spawnUnits);
+                        SetState(_testDoPerfToggle ? AutoState.DoPerfProbeInit : (_forceDoPerfOff ? AutoState.DoPerfForceOffWait : AutoState.StartBenchmark));
+                        break;
+
+                    case AutoState.DoPerfProbeInit:
+                        RecordProbeSnapshot("Phase 1 (DO Perf=ON / Initial)");
+                        if (TrySetDoPerfInMemory(false))
+                        {
+                            SetState(AutoState.DoPerfProbeWaitOff);
+                        }
+                        else
+                        {
+                            ProbeLog.AppendLine("ERROR: Could not locate DiplomacyOverhaul Perf settings via reflection.");
                             SetState(AutoState.StartBenchmark);
                         }
-                        else if (_stateTimer > 60f)
+                        break;
+
+                    case AutoState.DoPerfProbeWaitOff:
+                        if (_stateTimer >= 2.5f)
                         {
-                            WriteReportAndFinish($"ERROR: Timed out waiting for save slot {_slot} to finish loading (actors={PerfCollector.GetActorCount()}).");
+                            RecordProbeSnapshot("Phase 2 (DO Perf=OFF -> Expected Dynamic Recovery)");
+                            TrySetDoPerfInMemory(true);
+                            SetState(AutoState.DoPerfProbeWaitOn);
+                        }
+                        break;
+
+                    case AutoState.DoPerfProbeWaitOn:
+                        if (_stateTimer >= 2.5f)
+                        {
+                            RecordProbeSnapshot("Phase 3 (DO Perf=ON -> Expected Hot Unpatch)");
+                            if (_forceDoPerfOff)
+                            {
+                                TrySetDoPerfInMemory(false);
+                                SetState(AutoState.DoPerfForceOffWait);
+                            }
+                            else
+                            {
+                                SetState(AutoState.StartBenchmark);
+                            }
+                        }
+                        break;
+
+                    case AutoState.DoPerfForceOffWait:
+                        if (_stateTimer < 0.05f)
+                        {
+                            TrySetDoPerfInMemory(false);
+                        }
+                        if (_stateTimer >= 2.5f)
+                        {
+                            RecordProbeSnapshot("Pre-Bench (DO Perf=OFF forced in memory)");
+                            SetState(AutoState.StartBenchmark);
                         }
                         break;
 
@@ -328,6 +413,7 @@ namespace SmoothWorldBox.Diagnostics
                     case AutoState.Quitting:
                         if (_stateTimer >= 0.8f)
                         {
+                            RestoreDoPerfInMemory();
                             RestoreAutosaveFlag();
                             RestoreUserSettings();
                             _state = AutoState.Done;
@@ -349,8 +435,140 @@ namespace SmoothWorldBox.Diagnostics
 
         public static void Shutdown()
         {
+            RestoreDoPerfInMemory();
             RestoreAutosaveFlag();
             RestoreUserSettings();
+        }
+
+        private static void SpawnTestUnits(int targetCount)
+        {
+            try
+            {
+                string[] species = { "human", "orc", "elf", "dwarf" };
+                WorldTile[] tiles = World.world.tiles_list;
+                if (tiles == null || tiles.Length == 0)
+                {
+                    return;
+                }
+
+                // Collect a sample of land tiles spread across the map.
+                int step = Math.Max(1, tiles.Length / 4096);
+                System.Collections.Generic.List<WorldTile> land = new System.Collections.Generic.List<WorldTile>(1024);
+                for (int i = 0; i < tiles.Length; i += step)
+                {
+                    WorldTile t = tiles[i];
+                    if (t != null && t.Type != null && t.Type.ground && !t.Type.ocean && !t.Type.lava && !t.Type.block)
+                    {
+                        land.Add(t);
+                    }
+                }
+
+                if (land.Count == 0)
+                {
+                    ProbeLog.AppendLine("SpawnTestUnits: no suitable land tiles found.");
+                    return;
+                }
+
+                int spawned = 0;
+                for (int i = 0; i < targetCount; i++)
+                {
+                    WorldTile t = land[(i * 7 + (i / 16)) % land.Count];
+                    string sp = species[(i / 16) % species.Length];
+                    Actor a = World.world.units.spawnNewUnit(sp, t, pSpawnSound: false, pMiracleSpawn: false, pSpawnHeight: 0f);
+                    if (a != null)
+                    {
+                        spawned++;
+                    }
+                }
+
+                ProbeLog.AppendLine($"SpawnTestUnits: size={MapBox.width}x{MapBox.height}, chunks={World.world.map_chunk_manager?.chunks?.Length ?? 0}, landSamples={land.Count}, spawned={spawned}/{targetCount}");
+                SmoothWorldBoxMod.LogInfo($"[AutoBench] Spawned {spawned}/{targetCount} units on temporary map {MapBox.width}x{MapBox.height}.");
+            }
+            catch (Exception ex)
+            {
+                ProbeLog.AppendLine($"SpawnTestUnits ERROR: {ex.GetType().Name}: {ex.Message}");
+                SmoothWorldBoxMod.LogError($"[AutoBench] SpawnTestUnits failed: {ex.Message}");
+            }
+        }
+
+        private static bool TrySetDoPerfInMemory(bool enabled)
+        {
+            try
+            {
+                System.Reflection.Assembly doAsm = null;
+                System.Reflection.Assembly[] loaded = AppDomain.CurrentDomain.GetAssemblies();
+                for (int i = 0; i < loaded.Length; i++)
+                {
+                    if (loaded[i].GetType("DiplomacyOverhaul.Perf.Perf", false) != null)
+                    {
+                        doAsm = loaded[i];
+                        break;
+                    }
+                }
+                if (doAsm == null)
+                {
+                    return false;
+                }
+
+                Type settingsType = doAsm.GetType("DiplomacyOverhaul.Settings", false);
+                Type perfType = doAsm.GetType("DiplomacyOverhaul.Perf.Perf", false);
+                if (settingsType == null || perfType == null)
+                {
+                    return false;
+                }
+
+                System.Reflection.FieldInfo cacheField = settingsType.GetField("_cache", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                var cache = cacheField?.GetValue(null) as System.Collections.Generic.Dictionary<string, bool>;
+                if (cache == null)
+                {
+                    return false;
+                }
+
+                if (!_doPerfOrigSaved)
+                {
+                    System.Reflection.PropertyInfo prop = settingsType.GetProperty("PerfEnabled", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+                    _doPerfOrigVal = prop != null && (bool)prop.GetValue(null, null);
+                    _doPerfOrigSaved = true;
+                }
+
+                cache["vd_perf_enabled"] = enabled;
+                System.Reflection.MethodInfo refresh = perfType.GetMethod("Refresh", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+                refresh?.Invoke(null, null);
+                SmoothWorldBoxMod.LogInfo($"[AutoBench] Set DiplomacyOverhaul vd_perf_enabled={enabled} in memory (zero disk write).");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                SmoothWorldBoxMod.LogWarning($"[AutoBench] TrySetDoPerfInMemory({enabled}) failed: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void RestoreDoPerfInMemory()
+        {
+            if (_doPerfOrigSaved)
+            {
+                TrySetDoPerfInMemory(_doPerfOrigVal);
+                _doPerfOrigSaved = false;
+            }
+        }
+
+        private static void RecordProbeSnapshot(string label)
+        {
+            FeatureRecord[] snapshot = FeatureCircuitBreaker.GetSnapshot();
+            int active = 0;
+            int degraded = 0;
+            int tripped = 0;
+            ProbeLog.AppendLine($"--- {label} ---");
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                FeatureRecord f = snapshot[i];
+                if (f.Status == FeatureStatus.Active) active++;
+                else if (f.Status == FeatureStatus.DegradedByConflict) degraded++;
+                else if (f.Status == FeatureStatus.TrippedByException) tripped++;
+                ProbeLog.AppendLine($"  {f.Key}: {f.Status} (patches={f.AppliedPatchCount}, trips={f.TripCount})");
+            }
+            ProbeLog.AppendLine($"  Summary: Active={active}, Degraded={degraded}, Tripped={tripped}");
         }
 
         private static void RestoreUserSettings()
@@ -410,6 +628,11 @@ namespace SmoothWorldBox.Diagnostics
                     sb.AppendLine($"Experiment: {_experimentLabel}");
                 }
                 sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}, mapEdges={ModSettings.EnableMapEdgesRedraw}, mapUnitLayer={ModSettings.EnableMapUnitLayer}, qsFamily={ModSettings.EnableQsFamilyIcons}, qsFavItems={ModSettings.EnableQsFavoriteItems}, actorsFillVis={ModSettings.EnableActorsFillVisible}, favScan={ModSettings.EnableFavSwitcherScan}, metaHist={ModSettings.EnableMetaHistory}, enemiesFast={ModSettings.EnableEnemiesFinderFast}, adaptiveFps={ModSettings.EnableAdaptiveFps}");
+                if (ProbeLog.Length > 0)
+                {
+                    sb.AppendLine("=== Dynamic Probe / Temp Map Log ===");
+                    sb.Append(ProbeLog.ToString());
+                }
                 if (MultiRoundLog.Length > 0)
                 {
                     sb.AppendLine("=== Multi-Round A/B/A Results ===");
@@ -574,6 +797,14 @@ namespace SmoothWorldBox.Diagnostics
                 _hasAdaptiveFpsOverride = true;
                 _adaptiveFpsOverride = afps;
             }
+            if (TryReadString(json, "generateMapSize", out string genSize) && !string.IsNullOrWhiteSpace(genSize))
+                _generateMapSize = genSize.Trim();
+            if (TryReadInt(json, "spawnUnits", out int spawnUnits) && spawnUnits > 0)
+                _spawnUnits = spawnUnits;
+            if (TryReadBool(json, "testDoPerfToggle", out bool testToggle))
+                _testDoPerfToggle = testToggle;
+            if (TryReadBool(json, "forceDoPerfOff", out bool forceOff))
+                _forceDoPerfOff = forceOff;
             if (TryReadBool(json, "quitAfter", out bool qa))
                 _quitAfter = qa;
             if (TryReadString(json, "label", out string label) && !string.IsNullOrWhiteSpace(label))

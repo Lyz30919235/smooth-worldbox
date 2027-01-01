@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.5**（在 v0.1–v0.4 基础上新增 `WorldTick` 4 条严格等价核心子路径与默认关闭的 `adaptive_fps_unlock`，诚实淘汰 `buildings_components`，全 36 项配置 1:1 文档化）离线零警告构建、`diff=0` 等价核验、大小人口多轮实机 A/B/A 压测与合成冲突探针闭环。
+**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.5.1**（在 v0.1–v0.5 基础上升级三阶段动态冲突复检与单子路径热摘除/恢复、加固 `1536×1536` 超大地图边界，并完成 `TidesAndCities 0.38.0` + `DiplomacyOverhaul v0.18.0` + `120FPS` 三方同开 8 组实机联调矩阵，全部 `trips=0`、零异常，离线零警告构建）。
 
 > **说明**：本索引是**条件路由，不是必读清单**。请仅按当前任务需要读取对应文件及具体章节。
 

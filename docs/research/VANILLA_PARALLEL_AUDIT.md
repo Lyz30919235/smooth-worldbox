@@ -373,3 +373,56 @@
    - `WorldObject.startCollectHistoryData` (Postfix) → 仅 `meta_history_collect: DegradedByConflict (patches=0)`，其余 15 个默认模块 `Active`；
    - `EnemyFinderContainer.getData` (Postfix) → 仅 `enemies_finder_fast: DegradedByConflict (patches=0)`，其余 15 个默认模块 `Active`；
    - 真实第三方 `OneHundredTwentyFPS_NML` 共存且开启 `adaptive_fps_unlock` → 精准识别并降级 `adaptive_fps_unlock: DegradedByConflict (patches=0)`，其余 16 个默认模块 `Active`、`trips=0`；该含 `120FPS` 环境单轮参考对照（`7,440–7,684` 人口，`x5`）：`32.09 / 25.66 / 31.28 ms`（**`-19.0%` / `-6.03 ms`**，P95 `45.32 → 33.55 ms`）。
+
+---
+
+## 11. v0.5.1 真实第三方大 Mod 深度兼容性审计与实机联调实证（`TidesAndCities 0.38.0` + `DiplomacyOverhaul v0.18.0`）
+
+> 核验日期：`2027-01-01`；环境：WorldBox `0.51.2` + NeoModLoader `1.2.0.1` + Unity `2022.3.60f1`（原有第三方 `120FPS` 全程保留共存；所有第三方源码仅在仓库外临时目录静态审计，严禁入库）。
+
+### 11.1 静态深度审计与重叠冲突矩阵
+
+1. **`TidesAndCities 0.38.0`（奔流：海权与王冠，`GUID: TidesAndCitiesNaval`，126 个源码文件，支持最大 `1536×1536` 地图）**：
+   - 在 `OnModLoad()` 内完成全部 Harmony 补丁注册，与 SmoothWorldBox 16 个默认启用模块**无任何直接目标或伴随方法冲突**：
+     - `VesselDisplay.cs` 对 `ActorManager.calculateVisibleActors` 打 Postfix（SmoothWorldBox `ActorsFillVisiblePilot` 仅优化其上游 `fillVisibleObjects()` 并保持输出顺序与原版一致，完全兼容）；
+     - `Arsenal.cs` 对 `Item.getSprite` 打 Postfix（SmoothWorldBox `QuantumFavoriteItemsPilot` 仅在主线程调用 `Item.getSprite()`，完全兼容）；
+     - `ProductionRuntime.cs` 对 `City.updateCityStatus` 与 `Building.hasResidentSlots` 打 Transpiler（SmoothWorldBox 未拦截这两个方法，完全兼容）。
+   - **超大地图（`tides_endless`: `1536×1536`，`9,216` 个 chunk）边界排查**：
+     - 修复 `EnemiesFinderFastPilot.OtherRangeDict` 原先的 `chunkId * 10000 + range` 整型键，升级为无碰撞 64 位复合键 `((long)chunkId << 20) | ((uint)range & 0xFFFFFu)`，并在 `DisposeAll` 释放超大 `DefaultSlots`；
+     - 全部并行 Pilot（`MapEdgesRedrawPilot`、`MapUnitLayerPilot`、`SimZonesBuildingsPilot`、`SimZonesUnitsPilot`、`SimZonesClearPilot`、`SimZonesIslandsPilot`、`QuantumFamilyIconsPilot`、`QuantumFavoriteItemsPilot`、`FavSwitcherScanPilot`、`ActorsFillVisiblePilot`）统一将分片乘法改为 64 位整数运算，并补充 `tile / chunk / zone / pixels.Length` 越界与空指针防护。
+
+2. **`DiplomacyOverhaul v0.18.0`（外交大修，`GUID: lapis0x0_diplomacy_overhaul`，162 个源码文件，共 198 处 Harmony 补丁）**：
+   - 在 `OnModLoad()` 通过 `PatchAll()` 一次性挂载，其内置 `Code/Perf/` 目录采用 **软开关透传** 设计（关闭 `vd_perf_enabled` 时不卸载 Harmony 补丁，仅在 Prefix 内判断 `Opt.*` 放行），与 SmoothWorldBox 存在 **7 处直接/伴随重叠**：
+
+| SmoothWorldBox 模块 | 重叠目标 / 伴随方法 | `DiplomacyOverhaul` 补丁位置 | v0.5.1 协同策略 |
+| :--- | :--- | :--- | :--- |
+| `meta_dirty_buildings` | `CityManager.updateDirtyBuildings`、`WildKingdomsManager.beginChecksBuildings`（**v0.5.1 补齐伴随扫描**） | `Code/Perf/CityBuildings.cs`、`WildBuildings.cs` | `Perf=ON` 精准降级为 `DegradedByConflict (patches=0)`；`Perf=OFF` 自动热恢复 `Active (patches=2)` |
+| `sim_zones_buildings` | `SimObjectsZones.checkBuildings` | `Code/Perf/SimZones.cs` | `Perf=ON` 降级 `patches=0`；`Perf=OFF` 热恢复 `Active (patches=1)` |
+| `map_edges_redraw` | `WorldLayerEdges.redraw` | `Code/Perf/Edges.cs` | `Perf=ON` 降级 `patches=0`；`Perf=OFF` 热恢复 `Active (patches=1)` |
+| `qs_family_icons` | `QuantumSpriteLibrary.drawFamilySpeciesIcons` | `Code/Perf/VisualThrottle.cs` | `Perf=ON` 降级 `patches=0`；`Perf=OFF` 热恢复 `Active (patches=1)` |
+| `qs_favorite_items` | `QuantumSpriteLibrary.drawFavoriteItemsMap` | `Code/Perf/Favorites.cs` | `Perf=ON` 降级 `patches=0`；`Perf=OFF` 热恢复 `Active (patches=1)` |
+| `fav_switcher_scan` | `FavoriteItemSpriteSwitcher.hasAny`、`FavoriteUnitSpriteSwitcher.hasAny` | `Code/Perf/Favorites.cs` | `Perf=ON` 降级 `patches=0`；`Perf=OFF` 热恢复 `Active (patches=2)` |
+| `enemies_finder_fast` | `EnemyFinderContainer.findEnemiesOfKingdomInChunk`、`BaseSimObject.findEnemyObjectTarget`（**v0.5.1 补齐伴随扫描**） | `Code/Perf/EnemySearch.cs` | `Perf=ON` 降级 `patches=0`；`Perf=OFF` 热恢复 `Active (patches=3)` |
+
+   - 另补齐 `RegionPathCacheOptimizer` 缺失的原子预检与伴随方法 `RegionPathFinder.startWave(MapRegion)`。
+
+### 11.2 v0.5.1 三阶段动态冲突守卫加固（`HarmonyGuard` + `FeatureCircuitBreaker`）
+
+- 将全部 17 个 Pilot 迁移至声明式 `FeaturePatchPlan`，新增单子路径追踪字典实现精准 `_harmony.Unpatch(target, patchMethod)` 热摘除与恢复（绝不影响其余模块，且绝不自动恢复 `TrippedByException`）。
+- 三阶段复检生命周期：`PostInit`（初始预检挂载）→ `PostStartup`（首帧后 `1.0s` 复检，捕获晚于 SmoothWorldBox 的 `PostInit`/首帧注册补丁）→ `RuntimeCheck`（运行期每 `1.5s` 及每次读档结束后低频复检）。
+- 针对 `DiplomacyOverhaul.Perf` 提供严格 fail-safe 的软开关透传识别白名单：仅当 `p.owner == "lapis0x0.diplomacy_overhaul"`、精确命名空间与类名命中、`Opt.verify == false` 且对应 `Opt.<flag> == false` 时放行，否则保守按冲突降级；所有 Prefix 补充 `bool __runOriginal` 首行短路，消除切换瞬间窗口双打风险。
+
+### 11.3 8 组实机联调矩阵（正常图形模式、只读 + SaveGuard，全 8 组 `trips=0`、零 SmoothWorldBox 异常）
+
+| 组别 | Mod 组合与场景 | 模块状态（Active / Degraded / Tripped） | 整帧 A1 / B / A2 (ms) | 整帧 Delta（平均） | 关键子系统表现 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **A1** | `SWB + TAC + 120FPS`（6 号存档 `7,279–7,650`，2 轮） | `16 / 1 / 0`（仅 `adaptive_fps_unlock` 降级） | R1: `27.51 / 25.51 / 32.02`<br>R2: `28.65 / 23.22 / 29.88` | **`-14.3%` / `-20.6%`**<br>（均 **`-17.5%`**） | `MetaChain -34.8%/-50.5%`、`SimZones -64.2%/-67.4%`、`minimap -60.3%/-64.6%`、`b3 -13.1%/-19.8%` |
+| **A2** | `SWB + TAC + 120FPS`（14 号小人口 `8–37`，1 轮） | `16 / 1 / 0` | `8.34 / 8.35 / 8.34` | `+0.1%`（`+0.01 ms`） | 零负优化（`120.0 FPS` 稳定） |
+| **A3** | `SWB + TAC + 120FPS`（`1536×1536` `tides_endless` 只读生成，`9,216` chunks，2,000 单位 / 106k–119k 建筑） | `16 / 1 / 0` | `20.69 / 17.36 / 19.87` | **`-14.4%`（`-2.92 ms`）** | `P95 32.70 → 23.79 ms`、`SimZones -76.9%`（`bld -96.3%`）、`MetaChain -39.0%`、`minimap -23.6%`；零越界/零 OOM |
+| **B1** | `SWB + DO (Perf=ON) + 120FPS`（6 号存档 `7,066–7,647`，2 轮） | 末态 `11 / 6 / 0`\* | R1: `23.63 / 21.72 / 24.37`<br>R2: `24.30 / 21.57 / 24.10` | **`-9.5%` / `-10.8%`**<br>（均 **`-10.2%`**） | `SimZones -59.3%/-60.3%`、`MetaChain -26.2%/-25.6%`、`layers -9.4%/-5.3%`、`qs -26.6%/-33.4%` |
+| **B2** | `SWB + DO (ON→OFF→ON 探针 + Perf=OFF) + 120FPS`（6 号存档 `7,010–7,595`，2 轮） | **Phase1**: `9/8/0` → **Phase2**: `16/1/0` → **Phase3**: `9/8/0` | R1: `24.93 / 22.10 / 32.43`<br>R2: `33.61 / 25.78 / 31.82` | **`-22.9%` / `-21.2%`**<br>（均 **`-22.1%`**） | 动态热恢复与热摘除 7/7 精准往返通过；`MetaChain -43.0%/-48.8%`、`SimZones -68.9%/-68.0%`、`minimap -64.7%/-62.3%`、`b3 -22.0%/-21.3%` |
+| **B3** | `SWB + DO (Perf=ON) + 120FPS`（14 号小人口 `19–35`，1 轮） | `9 / 8 / 0` | `8.33 / 8.33 / 8.33` | `0.0%`（`0.00 ms`） | 零负优化（`120.0 FPS` 稳定） |
+| **C1** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（6 号存档 `7,342–7,679`，2 轮） | `9 / 8 / 0` | R1: `22.97 / 21.52 / 24.18`<br>R2: `23.42 / 21.38 / 24.99` | **`-8.7%` / `-11.7%`**<br>（均 **`-10.2%`**） | `SimZones -58.7%/-61.5%`、`MetaChain -20.1%/-31.8%`、`layers -11.5%/-9.6%`、`fv -4.8%/-26.6%`；零异常 |
+| **C2** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（14 号小人口 `13–40`，1 轮） | `9 / 8 / 0` | `8.34 / 8.34 / 8.33` | `+0.1%`（`+0.01 ms`） | 零负优化（`120.0 FPS` 稳定） |
+
+> \* 注（如实记录观察边界）：**B1** 报告末态快照中 `qs_favorite_items` 与 `fav_switcher_scan` 处于 `Active`（其余 5 个重叠模块为 `DegradedByConflict`）；因该次 `Player.log` 被后续轮次覆盖，未进一步断定触发原因；在 **B2**、**B3**、**C1**、**C2** 四组实测中，全部 7 个重叠模块在 `DO Perf=ON` 时均精准保持 `DegradedByConflict (patches=0)`，且 **B2** 的 `ON→OFF→ON` 探针已 100% 证实运行期自动热恢复与热摘除闭环可靠。

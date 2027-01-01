@@ -83,26 +83,6 @@ namespace SmoothWorldBox.Pilots
             MethodInfo buildingIsUsable = typeof(Building).GetMethod("isUsable", flags, null, Type.EmptyTypes, null);
             MethodInfo buildingIsAbandoned = typeof(Building).GetMethod("isAbandoned", flags, null, Type.EmptyTypes, null);
 
-            if (guard.HasAnyExternalPatches(
-                FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
-                checkHomeBuilding,
-                clearHomeBuilding,
-                exitBuilding,
-                actorIsAlive,
-                buildingIsUsable,
-                buildingIsAbandoned))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(
-                FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
-                checkEventHouses,
-                prepareForMetaChecks))
-            {
-                return;
-            }
-
             MethodInfo housesPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
                 nameof(CheckEventHousesPrefix),
                 BindingFlags.Static | BindingFlags.NonPublic);
@@ -110,11 +90,27 @@ namespace SmoothWorldBox.Pilots
                 nameof(PrepareForMetaChecksPrefix),
                 BindingFlags.Static | BindingFlags.NonPublic);
 
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, checkEventHouses, prefix: new HarmonyMethod(housesPrefix));
-            if (!FeatureCircuitBreaker.IsDegradedOrTripped(FeatureCircuitBreaker.KeyMetaUnitsAndHouses))
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
             {
-                guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, prepareForMetaChecks, prefix: new HarmonyMethod(prepPrefix));
-            }
+                FeatureKey = FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
+                Targets = new MethodBase[] { checkEventHouses, prepareForMetaChecks },
+                Companions = new MethodBase[]
+                {
+                    checkHomeBuilding,
+                    clearHomeBuilding,
+                    exitBuilding,
+                    actorIsAlive,
+                    buildingIsUsable,
+                    buildingIsAbandoned
+                },
+                Specs = new[]
+                {
+                    new PatchSpec { Target = checkEventHouses, Prefix = new HarmonyMethod(housesPrefix) },
+                    new PatchSpec { Target = prepareForMetaChecks, Prefix = new HarmonyMethod(prepPrefix) }
+                },
+                IsUserEnabled = () => ModSettings.EnableMetaUnitsAndHouses,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -129,8 +125,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool CheckEventHousesPrefix(MapBox __instance)
+        private static bool CheckEventHousesPrefix(MapBox __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
             {
                 return true;
@@ -295,8 +296,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool PrepareForMetaChecksPrefix(ActorManager __instance)
+        private static bool PrepareForMetaChecksPrefix(ActorManager __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
             {
                 return true;

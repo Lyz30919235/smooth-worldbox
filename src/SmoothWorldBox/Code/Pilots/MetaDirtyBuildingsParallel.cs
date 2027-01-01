@@ -92,6 +92,8 @@ namespace SmoothWorldBox.Pilots
             MethodInfo cityUpdate = typeof(CityManager).GetMethod("updateDirtyBuildings", flags, null, Type.EmptyTypes, null);
             MethodInfo wildUpdate = typeof(WildKingdomsManager).GetMethod("updateDirtyBuildings", flags, null, Type.EmptyTypes, null);
 
+            MethodInfo cityBeginChecks = typeof(CityManager).GetMethod("beginChecksBuildings", flags, null, Type.EmptyTypes, null);
+            MethodInfo wildBeginChecks = typeof(WildKingdomsManager).GetMethod("beginChecksBuildings", flags, null, Type.EmptyTypes, null);
             MethodInfo cityClearAll = typeof(CityManager).GetMethod("clearAllBuildingLists", flags, null, Type.EmptyTypes, null);
             MethodInfo cityListBuilding = typeof(City).GetMethod("listBuilding", flags, null, new[] { typeof(Building) }, null);
             MethodInfo cityClearList = typeof(City).GetMethod("clearBuildingList", flags, null, Type.EmptyTypes, null);
@@ -104,31 +106,6 @@ namespace SmoothWorldBox.Pilots
             MethodInfo kingdomListBuilding = typeof(Kingdom).GetMethod("listBuilding", flags, null, new[] { typeof(Building) }, null);
             MethodInfo kingdomClearList = typeof(Kingdom).GetMethod("clearBuildingList", flags, null, Type.EmptyTypes, null);
 
-            if (guard.HasAnyExternalPatches(
-                FeatureCircuitBreaker.KeyMetaDirtyBuildings,
-                cityClearAll,
-                cityListBuilding,
-                cityClearList,
-                citySetDictType,
-                citySetDictId,
-                buildingSetKingdomCiv,
-                buildingSetKingdom,
-                buildingIsUsable,
-                buildingIsAlive,
-                kingdomListBuilding,
-                kingdomClearList))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(
-                FeatureCircuitBreaker.KeyMetaDirtyBuildings,
-                cityUpdate,
-                wildUpdate))
-            {
-                return;
-            }
-
             MethodInfo cityPrefix = typeof(MetaDirtyBuildingsParallel).GetMethod(
                 nameof(CityUpdateDirtyBuildingsPrefix),
                 BindingFlags.Static | BindingFlags.NonPublic);
@@ -136,11 +113,34 @@ namespace SmoothWorldBox.Pilots
                 nameof(WildUpdateDirtyBuildingsPrefix),
                 BindingFlags.Static | BindingFlags.NonPublic);
 
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaDirtyBuildings, cityUpdate, prefix: new HarmonyMethod(cityPrefix));
-            if (!FeatureCircuitBreaker.IsDegradedOrTripped(FeatureCircuitBreaker.KeyMetaDirtyBuildings))
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
             {
-                guard.TryPatchSafely(FeatureCircuitBreaker.KeyMetaDirtyBuildings, wildUpdate, prefix: new HarmonyMethod(wildPrefix));
-            }
+                FeatureKey = FeatureCircuitBreaker.KeyMetaDirtyBuildings,
+                Targets = new MethodBase[] { cityUpdate, wildUpdate },
+                Companions = new MethodBase[]
+                {
+                    cityBeginChecks,
+                    wildBeginChecks,
+                    cityClearAll,
+                    cityListBuilding,
+                    cityClearList,
+                    citySetDictType,
+                    citySetDictId,
+                    buildingSetKingdomCiv,
+                    buildingSetKingdom,
+                    buildingIsUsable,
+                    buildingIsAlive,
+                    kingdomListBuilding,
+                    kingdomClearList
+                },
+                Specs = new[]
+                {
+                    new PatchSpec { Target = cityUpdate, Prefix = new HarmonyMethod(cityPrefix) },
+                    new PatchSpec { Target = wildUpdate, Prefix = new HarmonyMethod(wildPrefix) }
+                },
+                IsUserEnabled = () => ModSettings.EnableMetaDirtyBuildings,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -155,8 +155,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool CityUpdateDirtyBuildingsPrefix(CityManager __instance)
+        private static bool CityUpdateDirtyBuildingsPrefix(CityManager __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
             {
                 return true;
@@ -271,8 +276,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool WildUpdateDirtyBuildingsPrefix(WildKingdomsManager __instance)
+        private static bool WildUpdateDirtyBuildingsPrefix(WildKingdomsManager __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
             {
                 return true;

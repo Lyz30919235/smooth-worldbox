@@ -247,8 +247,8 @@
       <div class="header-row">
         <div>
           <h1>
-            <span class="zh">SmoothWorldBox v0.5 — 使用说明与全开关注释</span>
-            <span class="en">SmoothWorldBox v0.5 — User Guide &amp; Config Reference</span>
+            <span class="zh">SmoothWorldBox v0.5.1 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.5.1 — User Guide &amp; Config Reference</span>
           </h1>
           <p class="subtitle">
             <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
@@ -876,7 +876,7 @@
           </tr>
           <tr>
             <td><span class="badge off">DegradedByConflict</span></td>
-            <td><span class="zh">启动期 <code>HarmonyGuard</code> 检测到其他 Mod 对该子路径的目标或伴随方法打了补丁，已自动将该子路径原子降级为原版逻辑（<code>patches=0</code>），其余未冲突子路径继续保持 <code>Active</code> 加速。</span><span class="en"><code>HarmonyGuard</code> detected an external patch on this subpath's target or companion methods and atomically degraded ONLY this subpath to vanilla (<code>patches=0</code>), leaving all non-conflicting subpaths <code>Active</code>.</span></td>
+            <td><span class="zh"><code>HarmonyGuard</code> 通过三阶段复检（<code>PostInit</code> / 首帧后 <code>PostStartup</code> / 运行期 <code>1.5s</code>）检测到其他 Mod 对该子路径的目标或伴随方法存在生效补丁，已精准热摘除并原子降级为原版（<code>patches=0</code>），其余未冲突子路径继续 <code>Active</code> 加速；若外部软开关（如 <code>DiplomacyOverhaul</code> 的 <code>vd_perf_enabled</code>）关闭，将在约 <code>1.5s</code> 内自动热恢复。</span><span class="en"><code>HarmonyGuard</code> (three-stage re-check: <code>PostInit</code> / <code>PostStartup</code> / runtime <code>1.5s</code>) detected an active external patch on this subpath's target or companion methods, hot-unpatching ONLY this subpath to vanilla (<code>patches=0</code>) while non-conflicting subpaths stay <code>Active</code>. Automatically recovers within ~<code>1.5s</code> if a soft-toggle conflict (e.g. <code>DiplomacyOverhaul</code> <code>vd_perf_enabled</code>) is turned off.</span></td>
           </tr>
           <tr>
             <td><span class="badge danger">TrippedByException</span></td>
@@ -917,8 +917,8 @@
     </section>
 
     <footer>
-      <span class="zh">SmoothWorldBox v0.5 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
-      <span class="en">SmoothWorldBox v0.5 · MIT License · Offline local documentation bundled with the mod</span>
+      <span class="zh">SmoothWorldBox v0.5.1 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
+      <span class="en">SmoothWorldBox v0.5.1 · MIT License · Offline local documentation bundled with the mod</span>
     </footer>
   </main>
 

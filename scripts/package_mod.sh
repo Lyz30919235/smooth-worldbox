@@ -14,5 +14,5 @@ cp "$SRC_DIR/guide.html" "$OUT_DIR/"
 cp -r "$SRC_DIR/Locales" "$OUT_DIR/"
 cp -r "$SRC_DIR/Code" "$OUT_DIR/"
 
-echo "Packaged SmoothWorldBox v0.5 (NML source-load layout) -> $OUT_DIR"
+echo "Packaged SmoothWorldBox v0.5.1 (NML source-load layout) -> $OUT_DIR"
 find "$OUT_DIR" -type f | sort

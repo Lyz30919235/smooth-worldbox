@@ -40,20 +40,22 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeySimZonesIslands,
-                    companionIsAlive))
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
             {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeySimZonesIslands, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(SimZonesIslandsPilot), nameof(RecalcActorsPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeySimZonesIslands, target, prefix: prefix);
+                FeatureKey = FeatureCircuitBreaker.KeySimZonesIslands,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[] { companionIsAlive },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(SimZonesIslandsPilot), nameof(RecalcActorsPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableSimZonesIslands,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -64,8 +66,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool RecalcActorsPrefix(IslandsCalculator __instance)
+        private static bool RecalcActorsPrefix(IslandsCalculator __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeySimZonesIslands,
                     ModSettings.EffectiveSimZonesIslands))
@@ -107,8 +114,8 @@ namespace SmoothWorldBox.Pilots
 
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     for (int i = start; i < end; i++)
                     {
                         Actor actor = simpleList[i];

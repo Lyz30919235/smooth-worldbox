@@ -241,7 +241,7 @@ namespace SmoothWorldBox.Diagnostics
         public static string BuildReportText()
         {
             StringBuilder sb = new StringBuilder(4096);
-            sb.AppendLine("=== SmoothWorldBox v0.5 Diagnostic Report ===");
+            sb.AppendLine("=== SmoothWorldBox v0.5.1 Diagnostic Report ===");
             sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
             sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
@@ -256,6 +256,10 @@ namespace SmoothWorldBox.Diagnostics
                 : "n/a";
             sb.AppendLine($"TimeScale: {speedLabel} | Paused: {Config.paused}");
             sb.AppendLine($"World: Actors={actors}, Buildings={buildings}");
+            int mapW = MapBox.width;
+            int mapH = MapBox.height;
+            int chunkCount = World.world?.map_chunk_manager?.chunks != null ? World.world.map_chunk_manager.chunks.Length : 0;
+            sb.AppendLine($"MapSize: {mapW}x{mapH} (chunks={chunkCount})");
             sb.AppendLine($"Frame: Avg={AvgFrameMs:F2} ms ({AvgFps:F1} FPS), P95={P95FrameMs:F2} ms, P99={P99FrameMs:F2} ms");
             sb.AppendLine($"Actors step: {actorsMs:F3} ms ({usPerActor:F2} us/actor/tick)");
 

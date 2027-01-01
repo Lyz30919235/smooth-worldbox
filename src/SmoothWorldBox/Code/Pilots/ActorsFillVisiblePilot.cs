@@ -100,8 +100,12 @@ namespace SmoothWorldBox.Pilots
                 new[] { typeof(double) },
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyActorsFillVisible,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyActorsFillVisible,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionPrepareLists,
                     companionClearLists,
                     companionIsFavorite,
@@ -109,18 +113,19 @@ namespace SmoothWorldBox.Pilots
                     companionIsAttackReady,
                     companionHasStatus,
                     companionControlling,
-                    companionGetMonthsSince))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeyActorsFillVisible, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(ActorsFillVisiblePilot), nameof(FillVisibleObjectsPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyActorsFillVisible, target, prefix: prefix);
+                    companionGetMonthsSince
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(ActorsFillVisiblePilot), nameof(FillVisibleObjectsPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableActorsFillVisible,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -131,8 +136,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool FillVisibleObjectsPrefix(ActorManager __instance)
+        private static bool FillVisibleObjectsPrefix(ActorManager __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyActorsFillVisible,
                     ModSettings.EffectiveActorsFillVisible))
@@ -186,15 +196,21 @@ namespace SmoothWorldBox.Pilots
                 // Pass 1: evaluate 8-bit membership mask and per-block counts (pure read-only).
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     int c0 = 0, c1 = 0, c2 = 0, c3 = 0, c4 = 0, c5 = 0, c6 = 0, c7 = 0;
 
                     for (int i = start; i < end; i++)
                     {
                         Actor actor = simpleArray[i];
                         ActorAsset asset = actor.asset;
-                        TileZone zone = actor.current_tile.zone;
+                        WorldTile curTile = actor.current_tile;
+                        TileZone zone = curTile != null ? curTile.zone : null;
+                        if (zone == null)
+                        {
+                            masks[i] = 0;
+                            continue;
+                        }
                         byte m = 0;
 
                         if (asset.has_avatar_prefab)
@@ -337,8 +353,8 @@ namespace SmoothWorldBox.Pilots
                 // Pass 3: lock-free scatter into disjoint slices (preserves exact vanilla ordering).
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     int b = w * ListCount;
                     int o0 = blockOffsets[b + 0];
                     int o1 = blockOffsets[b + 1];

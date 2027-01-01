@@ -67,16 +67,33 @@ namespace SmoothWorldBox.Pilots
                 null,
                 Type.EmptyTypes,
                 null);
+            MethodInfo startWave = typeof(RegionPathFinder).GetMethod(
+                "startWave",
+                flags,
+                null,
+                new[] { typeof(MapRegion) },
+                null);
 
-            guard.TryPatchSafely(
-                FeatureCircuitBreaker.KeyRegionPathCache,
-                getGlobalPath,
-                prefix: new HarmonyMethod(typeof(RegionPathCacheOptimizer), nameof(Prefix_GetGlobalPath)));
-
-            guard.TryPatchSafely(
-                FeatureCircuitBreaker.KeyRegionPathCache,
-                clearCache,
-                prefix: new HarmonyMethod(typeof(RegionPathCacheOptimizer), nameof(Prefix_ClearCache)));
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyRegionPathCache,
+                Targets = new MethodBase[] { getGlobalPath, clearCache },
+                Companions = new MethodBase[] { startWave },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = getGlobalPath,
+                        Prefix = new HarmonyMethod(typeof(RegionPathCacheOptimizer), nameof(Prefix_GetGlobalPath))
+                    },
+                    new PatchSpec
+                    {
+                        Target = clearCache,
+                        Prefix = new HarmonyMethod(typeof(RegionPathCacheOptimizer), nameof(Prefix_ClearCache))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableRegionPathCache
+            });
         }
 
         private static void Prefix_ClearCache(RegionPathFinder __instance)
@@ -99,8 +116,14 @@ namespace SmoothWorldBox.Pilots
             WorldTile pFrom,
             WorldTile pTarget,
             bool pBoat,
-            ref PathFinderResult __result)
+            ref PathFinderResult __result,
+            bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyRegionPathCache,
                     ModSettings.EffectiveRegionPathCache))

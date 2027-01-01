@@ -150,25 +150,30 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeySimZonesUnits,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeySimZonesUnits,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionAddUnit,
                     companionTileAddUnit,
                     companionChunkAddActor,
                     companionUpdateConquest,
                     companionIsAlive,
-                    companionIsInside))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeySimZonesUnits, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(SimZonesUnitsPilot), nameof(CheckUnitsPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeySimZonesUnits, target, prefix: prefix);
+                    companionIsInside
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(SimZonesUnitsPilot), nameof(CheckUnitsPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableSimZonesUnits,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -179,8 +184,13 @@ namespace SmoothWorldBox.Pilots
             for (int i = 0; i < _dangers.Length; i++) _dangers[i]?.ClearAndZero();
         }
 
-        private static bool CheckUnitsPrefix(SimObjectsZones __instance)
+        private static bool CheckUnitsPrefix(SimObjectsZones __instance, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeySimZonesUnits,
                     ModSettings.EffectiveSimZonesUnits))
@@ -214,8 +224,8 @@ namespace SmoothWorldBox.Pilots
                 // Phase 1: Parallel read-only scan, chunk-partition scatter, and conquest/danger pre-filter.
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     int rowBase = w * workers;
 
                     for (int p = 0; p < workers; p++)
@@ -236,7 +246,11 @@ namespace SmoothWorldBox.Pilots
                         }
 
                         WorldTile tile = actor.current_tile;
-                        MapChunk chunk = tile.chunk;
+                        MapChunk chunk = tile != null ? tile.chunk : null;
+                        if (chunk == null)
+                        {
+                            continue;
+                        }
                         int partition = (int)((uint)chunk.id & (uint)mask);
                         _buckets[rowBase + partition].Add(new ActorTileEntry(actor, tile, chunk));
 

@@ -6,12 +6,12 @@
 
 ## 当前状态
 
-- **已完成（v0.5）**：
-  - 在 v0.1–v0.4 基础上，新增 **`WorldTick` 世界循环无损加速** 4 条 1:1 独立核心子路径（`actors_fill_visible`、`fav_switcher_scan`、`meta_history_collect`、`enemies_finder_fast`）与默认关闭的可选 **`FramePacing` 自适应帧率解锁**（`adaptive_fps_unlock`，自动检测外部 `120FPS` Mod 并降级）；按实证负优化诚实淘汰 `buildings_components`。
+- **已完成（v0.5.1）**：
+  - 在 v0.5（`WorldTick` 4 条严格等价核心子路径 + 默认关闭 `adaptive_fps_unlock` + 诚实淘汰 `buildings_components`）基础上，完成 **`TidesAndCities 0.38.0`** 与 **`DiplomacyOverhaul v0.18.0`** 双真实第三方大 Mod 深度兼容性审计与加固：升级三阶段动态冲突复检与单子路径精准热摘除/恢复、识别 `DiplomacyOverhaul.Perf` 软开关透传补丁、补齐漏扫伴随方法并加固 `1536×1536` 超大地图复合键与切片边界。
   - 更新完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`（1:1 注释全部 **36** 项配置），在 NML 配置面板顶部及 F10 诊断窗口底部提供一键浏览器打开按钮。
-  - 离线 `dotnet build -c Release` 零警告通过；全部 4 条核心新子路径通过冻结快照 **`diff=0`** 严格等价核验；在 6 号大人口存档（`7,091–7,642` 人口，`x5`，60 帧默认口径，只读 + SaveGuard）全默认 16 模块 3 轮叠加实测整帧均值 **`-24.1%`（`-7.94 ms`，等效 `30.4 → 40.1 FPS`，`+31.9%`）**、P95 降 **`14.5 ms`**（`MetaChain -47.7%`、`SimZones -72.3%`、`minimap -63.8%`、`layers -12.9%`、`qs -34.1%`、`fv -34.0%`、`cac -44.3%`、`b3 -19.9%`）；14 号小人口存档（`<500`）零负优化；4+1 冲突探针全部精准单子路径降级通过（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+  - 离线 `dotnet build -c Release` 零警告通过；**8 组真实多 Mod 实机联调矩阵全部 `trips=0`、零 SmoothWorldBox 异常**：`SWB + TAC` 6 号存档两轮整帧均值 **`-17.5%`**，`1536×1536` 超大地图（`~120k` 建筑）整帧 **`-14.4%`**；`SWB + DO` `Perf=ON` 均值 **`-10.2%`**、`Perf=OFF` 自动热恢复全部 16 模块均值 **`-22.1%`**（`ON→OFF→ON` 往返验证通过）；**三方同开（`SWB + TAC + DO + 120FPS`）** 6 号存档均值 **`-10.2%`**、14 号小人口稳定 `120.0 FPS` 零负优化（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
 - **使用说明与全部开关注释**：请直接阅读 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，或在游戏内打开 NeoModLoader 的 SmoothWorldBox 配置面板点击顶部 **「打开使用说明（浏览器）」** 按钮。
-- **下一步**：开展真实多第三方玩法 Mod 组合长时联调与 `>15,000` 超大人口存档回归。
+- **下一步**：收集三方大 Mod 组合长时游玩反馈并补测 `>15,000` 超大人口存档回归。
 
 ## 目标运行环境
 

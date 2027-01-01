@@ -68,32 +68,36 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyFavSwitcherScan,
+            HarmonyMethod itemPrefix = new HarmonyMethod(typeof(FavSwitcherScanPilot), nameof(FavoriteItemHasAnyPrefix));
+            HarmonyMethod unitPrefix = new HarmonyMethod(typeof(FavSwitcherScanPilot), nameof(FavoriteUnitHasAnyPrefix));
+
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyFavSwitcherScan,
+                Targets = new MethodBase[] { targetItem, targetUnit },
+                Companions = new MethodBase[]
+                {
                     companionCheckAll,
                     companionCheckState,
                     companionItemIsFav,
-                    companionActorIsFav))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(
-                    FeatureCircuitBreaker.KeyFavSwitcherScan,
-                    targetItem,
-                    targetUnit))
-            {
-                return;
-            }
-
-            HarmonyMethod itemPrefix = new HarmonyMethod(typeof(FavSwitcherScanPilot), nameof(FavoriteItemHasAnyPrefix));
-            HarmonyMethod unitPrefix = new HarmonyMethod(typeof(FavSwitcherScanPilot), nameof(FavoriteUnitHasAnyPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyFavSwitcherScan, targetItem, prefix: itemPrefix);
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyFavSwitcherScan, targetUnit, prefix: unitPrefix);
+                    companionActorIsFav
+                },
+                Specs = new[]
+                {
+                    new PatchSpec { Target = targetItem, Prefix = itemPrefix },
+                    new PatchSpec { Target = targetUnit, Prefix = unitPrefix }
+                },
+                IsUserEnabled = () => ModSettings.EnableFavSwitcherScan
+            });
         }
 
-        private static bool FavoriteItemHasAnyPrefix(ref bool __result)
+        private static bool FavoriteItemHasAnyPrefix(ref bool __result, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyFavSwitcherScan,
                     ModSettings.EffectiveFavSwitcherScan))
@@ -151,8 +155,8 @@ namespace SmoothWorldBox.Pilots
                     {
                         return;
                     }
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     for (int i = start; i < end; i++)
                     {
                         if ((i & 63) == 0 && Volatile.Read(ref foundHolder.Value) != 0)
@@ -180,8 +184,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool FavoriteUnitHasAnyPrefix(ref bool __result)
+        private static bool FavoriteUnitHasAnyPrefix(ref bool __result, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyFavSwitcherScan,
                     ModSettings.EffectiveFavSwitcherScan))
@@ -274,8 +283,8 @@ namespace SmoothWorldBox.Pilots
                     {
                         return;
                     }
-                    int start = probeLimit + w * remaining / remWorkers;
-                    int end = probeLimit + (w + 1) * remaining / remWorkers;
+                    int start = probeLimit + (int)((long)w * remaining / remWorkers);
+                    int end = probeLimit + (int)((long)(w + 1) * remaining / remWorkers);
                     for (int i = start; i < end; i++)
                     {
                         if ((i & 63) == 0 && Volatile.Read(ref foundHolder.Value) != 0)

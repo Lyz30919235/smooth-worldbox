@@ -66,22 +66,27 @@ namespace SmoothWorldBox.Pilots
                 Type.EmptyTypes,
                 null);
 
-            if (guard.HasAnyExternalPatches(
-                    FeatureCircuitBreaker.KeyQsFavoriteItems,
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyQsFavoriteItems,
+                Targets = new MethodBase[] { target },
+                Companions = new MethodBase[]
+                {
                     companionDraw,
                     companionIsFavorite,
-                    companionGetActor))
-            {
-                return;
-            }
-
-            if (!guard.CanPatchTargetsSafely(FeatureCircuitBreaker.KeyQsFavoriteItems, target))
-            {
-                return;
-            }
-
-            HarmonyMethod prefix = new HarmonyMethod(typeof(QuantumFavoriteItemsPilot), nameof(DrawFavoriteItemsMapPrefix));
-            guard.TryPatchSafely(FeatureCircuitBreaker.KeyQsFavoriteItems, target, prefix: prefix);
+                    companionGetActor
+                },
+                Specs = new[]
+                {
+                    new PatchSpec
+                    {
+                        Target = target,
+                        Prefix = new HarmonyMethod(typeof(QuantumFavoriteItemsPilot), nameof(DrawFavoriteItemsMapPrefix))
+                    }
+                },
+                IsUserEnabled = () => ModSettings.EnableQsFavoriteItems,
+                OnHotDegraded = ClearScratch
+            });
         }
 
         public static void ClearScratch()
@@ -92,8 +97,13 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static bool DrawFavoriteItemsMapPrefix(QuantumSpriteAsset pAsset)
+        private static bool DrawFavoriteItemsMapPrefix(QuantumSpriteAsset pAsset, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!FeatureCircuitBreaker.IsRunnable(
                     FeatureCircuitBreaker.KeyQsFavoriteItems,
                     ModSettings.EffectiveQsFavoriteItems))
@@ -135,8 +145,8 @@ namespace SmoothWorldBox.Pilots
 
                 Parallel.For(0, workers, options, w =>
                 {
-                    int start = w * count / workers;
-                    int end = (w + 1) * count / workers;
+                    int start = (int)((long)w * count / workers);
+                    int end = (int)((long)(w + 1) * count / workers);
                     List<FavoriteItemEntry> local = results[w];
                     local.Clear();
 
