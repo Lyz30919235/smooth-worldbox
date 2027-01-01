@@ -6,10 +6,13 @@
 
 ## 当前状态
 
-- **已完成（v0.5.1）**：
-  - 在 v0.5（`WorldTick` 4 条严格等价核心子路径 + 默认关闭 `adaptive_fps_unlock` + 诚实淘汰 `buildings_components`）基础上，完成 **`TidesAndCities 0.38.0`** 与 **`DiplomacyOverhaul v0.18.0`** 双真实第三方大 Mod 深度兼容性审计与加固：升级三阶段动态冲突复检与单子路径精准热摘除/恢复、识别 `DiplomacyOverhaul.Perf` 软开关透传补丁、补齐漏扫伴随方法并加固 `1536×1536` 超大地图复合键与切片边界。
-  - 更新完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`（1:1 注释全部 **36** 项配置），在 NML 配置面板顶部及 F10 诊断窗口底部提供一键浏览器打开按钮。
-  - 离线 `dotnet build -c Release` 零警告通过；**8 组真实多 Mod 实机联调矩阵全部 `trips=0`、零 SmoothWorldBox 异常**：`SWB + TAC` 6 号存档两轮整帧均值 **`-17.5%`**，`1536×1536` 超大地图（`~120k` 建筑）整帧 **`-14.4%`**；`SWB + DO` `Perf=ON` 均值 **`-10.2%`**、`Perf=OFF` 自动热恢复全部 16 模块均值 **`-22.1%`**（`ON→OFF→ON` 往返验证通过）；**三方同开（`SWB + TAC + DO + 120FPS`）** 6 号存档均值 **`-10.2%`**、14 号小人口稳定 `120.0 FPS` 零负优化（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **已完成（v0.6.0）**：
+  - 开展 P0 三大核心热点零失真白箱根因剖析并全部无损落地（`diff=0` 严格等价 + 3/3 合成冲突探针通过）：`actor_tile_action_fast`（火焰计数无损快筛）、`status_update_fast`（两级融合/无锁并行预筛，兼容自定义 `StatusAsset`）、`buildings_components_fast`（零线程池**按批稀疏活跃缓存**，查明并消除 `1536×1536` 100% 满果子灌木冷缓存 `HashSet<string>.Contains("has_resources")` 空转）。
+  - 更新完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`（1:1 注释全部 **40** 项配置），继续保留 NML 配置面板与 F10 诊断窗口一键浏览器打开按钮。
+  - 离线 `dotnet build -c Release --no-incremental` **`0 Warning(s), 0 Error(s)`** 通过；**全矩阵实机验收全部 `trips=0`、零 SmoothWorldBox 异常**：
+    - 全默认 19 模块（6 号大人口 3 轮，`120FPS` 共存）：整帧均值 **`-19.2%`（`-5.51 ms`，`35.1 → 43.5 FPS`，P95 `-9.85 ms`）**；
+    - **`1536×1536` 超大地图（`~112k–133k` 建筑，2 轮）**：整帧均值 **`-34.1%`（`-7.22 ms`）**，`update_components` **`-96.8%`（`-4.40 ms/f`）**；
+    - **三方大 Mod 同开（`SWB + TidesAndCities + DiplomacyOverhaul Perf=ON + 120FPS`）**：6 号大人口均值 **`-11.9%`（`-2.81 ms`）**（新增 3 模块与 DO 零重叠，`12/8/0` 协同生效），14 号小人口稳定 `120.0 FPS` 零负优化（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
 - **使用说明与全部开关注释**：请直接阅读 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，或在游戏内打开 NeoModLoader 的 SmoothWorldBox 配置面板点击顶部 **「打开使用说明（浏览器）」** 按钮。
 - **下一步**：收集三方大 Mod 组合长时游玩反馈并补测 `>15,000` 超大人口存档回归。
 

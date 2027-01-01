@@ -92,6 +92,15 @@
   5. 按用户偏好在本地 `<WORLDBOX_STEAM_DIR>/Mods/` 中保留 `SmoothWorldBox v0.5.1`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 及原有 Mod。
 - **影响范围**：SmoothWorldBox v0.5.1 冲突守卫、全部 17 个 Pilot、诊断压测器及共存文档。
 
+### `DEC-013`：SmoothWorldBox v0.6.0 P0 三大核心热点无损深挖与 `buildings.update_components` 架构反转
+- **日期**：`2027-01-01`
+- **来源**：Phase 0 零失真白箱根因剖析、`diff=0` 冻结快照探针、单路隔离 A/B/A 与全矩阵实机验收（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#12-v060-p0-三大核心热点无损深挖破案反转与全矩阵实机验收)）
+- **决定**：
+  1. 留存全部 3 条 100% 严格等价、零直接第三方冲突的新子路径：`actor_tile_action_fast`、`status_update_fast`（含 `swb_min_parallel_statuses` 阈值）与 `buildings_components_fast`（共 **40** 项配置，全部接入三阶段 `HarmonyGuard`、`bool __runOriginal` 短路防守与单子路径热摘除/恢复）。
+  2. 彻底摒弃 v0.5 已淘汰的 `BatchBuildings.updateComponents` 跨批 `Parallel.For` 思路，针对 Phase 0 查明的 `1536×1536` 100%（7,241/7,241）满果子 `BuildingFruitGrowth` 空转查询 `HashSet<string>.Contains("has_resources")` 根因，改用零线程池开销的**按批稀疏活跃组件缓存 + 事件精准唤醒**方案，达成超大地图 `update_components -96.8%`、常规图 `-17.4%~-35.3%`。
+  3. 修复 `AutoBenchmarkRunner.DoPerfForceOffWait` 依赖 `_stateTimer < 0.05f` 可能在大地图卡帧时跳过切换的边界问题，改用一次性布尔 `_doPerfForceApplied`。
+- **影响范围**：SmoothWorldBox v0.6.0 三个新 Pilot、`default_config.json`（40 项）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）

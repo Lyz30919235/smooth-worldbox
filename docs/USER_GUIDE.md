@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.5.1）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.6.0）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -81,9 +81,9 @@
 
 ---
 
-### 2.5 分组五：`WorldTick`（v0.5 世界循环无损加速——四条核心留存独立子路径）
+### 2.5 分组五：`WorldTick`（v0.5–v0.6 世界循环无损加速——七条核心留存独立子路径）
 
-> v0.5 基于 v0.4 全量白箱画像继续切入低冲突主循环与空间索敌缓存，全部 4 条留存子路径均通过冻结快照 **`diff=0`** 严格等价验证与 4/4 单子路径冲突探针验证。在 6 号大人口存档（`7,091–7,642` 人口，`x5` 倍速，60 帧默认环境）全默认 16 模块 3 轮叠加实测中，整帧均值压降 **`-24.1%`（`-7.94 ms`，等效 `30.4 → 40.1 FPS`）**，P95 尖刺平均下降 **`14.5 ms`**。
+> v0.5 基于 v0.4 全量白箱画像切入 4 条低冲突主循环与空间索敌缓存子路径；v0.6 进一步对 `u5_curTileAction`、`StatusManager.update` 与 `BatchBuildings.updateComponents` 根因深挖，新增 3 条严格等价 **`diff=0`** 子路径并全部通过单路隔离实证与 3/3 合成冲突探针。在 6 号大人口存档（`7,320–7,675` 人口，`x5` 倍速，`120FPS` 共存环境）全默认 **19** 模块 3 轮叠加实测中，整帧均值压降 **`-19.2%`（`-5.51 ms`，等效 `35.1 → 43.5 FPS`）**，P95 尖刺平均下降 **`9.85 ms`**；在 `1536×1536` 超大地图（`~112k–133k` 建筑）两轮叠加实测中，整帧均值压降 **`-34.1%`（`-7.22 ms`）**。
 
 | 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -94,6 +94,10 @@
 | `swb_enable_meta_history` | **年度元对象历史单遍并行采集**<br>`Single-Pass Parallel Meta History` | 开关 | `true` | `true / false` | 重构每年 12 月触发的 `MapBox.updateMetaHistory`，用共享王国缓存与单遍并行聚合消除 `War` / `City` / `Kingdom` / `Religion` / `Alliance` 等 4–15 遍重复单位遍历；失效房屋清理严格留在主线程执行，与原版 1,424 行全部字段 **`diff=0`** 等价。6 号存档冻结快照单次 **`81.84 → 19.70 ms`（`4.15×`）**，稳态实测 **`6.17 ms`（`13.3×`）**。**强烈推荐常开**。 |
 | `swb_min_parallel_history_units` | **历史采集优化最小人口阈值**<br>`Min Parallel History Units` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才启用单遍并行年度历史采集，小人口自动回退原版。默认 `1024`。 |
 | `swb_enable_enemies_finder_fast` | **索敌空间缓存快速路径**<br>`EnemiesFinder Fast Cache Path` | 开关 | `true` | `true / false` | **不动战斗 AI 本体（`b3_findEnemyTarget`）**，仅在单线程零竞态下用扁平 `chunk.id` 槽位数组、按帧 `kingdomId → isEnemy` 缓存、缓存 `peaceful_monsters` 法则与零装箱循环取代 `EnemiesFinder` 的嵌套字典与装箱 `AddRange`；100% 保持 `Randy.randomChance(0.8f)` 顺序与结果列表一致。6 号存档 3 轮叠加实测 `b3_findEnemyTarget` **`-16.4% ~ -21.8%`**（均值 `-0.263 ms/f`）。**强烈推荐常开**。 |
+| `swb_enable_actor_tile_action_fast` | **单位地形交互无损快筛**<br>`Actor Tile Action Fast Filter` | 开关 | `true` | `true / false` | 零线程池开销快筛 `BatchActors.u5_curTileAction`：结合全图/分区火焰计数 `WorldBehaviourActionFire._tiles/_fires`，跳过 **99.6%–99.9%** 位于普通平地零操作或已提前跳过状态的单位，命中特殊单位（岩浆/火焰/水陆交互/踏板建筑等）严格按原版顺序调用 `Actor.u5_curTileAction()`。6 号存档实测 `u5_curTileAction` **`-35.6% ~ -38.1%`**（约 `-0.31 ms/f`），`1536×1536` 实测 **`-40.0%`**。**强烈推荐常开**。 |
+| `swb_enable_status_update_fast` | **状态更新融合与并行预筛**<br>`Status Update Fused/Parallel Path` | 开关 | `true` | `true / false` | 两级自适应优化 `StatusManager.update`：低状态数走单遍融合循环并在零死亡状态/零回调时跳过 `checkDead` 倒序空扫；高状态数自动切入无锁并行计时预筛 + 主线程有序提交，兼容第三方自定义 `StatusAsset.get_sprites_count` 委托。6 号存档稳态实测 `stasuses` **`-74.9% ~ -76.8%`**（约 `-0.66 ~ -0.70 ms/f`），`1536×1536` 实测 **`-65.5% ~ -73.8%`**。**强烈推荐常开**。 |
+| `swb_min_parallel_statuses` | **状态并行最小数量阈值**<br>`Min Parallel Statuses` | 整数滑块 | `1024` | `256 ~ 8192` | 世界活跃状态总数达到该值后才启用无锁并行预筛，小规模自动走单遍融合快速路径。默认 `1024`。 |
+| `swb_enable_buildings_components_fast` | **建筑组件稀疏活跃缓存**<br>`Building Components Sparse Cache` | 开关 | `true` | `true / false` | 彻底取代 v0.5 已淘汰的跨批并行方案：零线程池开销按批维护有序活跃组件列表，休眠 **100% 空转的满果子灌木**（消除冷缓存 `HashSet<string>.Contains("has_resources")`）与空操作 `Beehive`，并通过 Postfix 事件精准唤醒，内联 `Wheat` 与 `BuildingSmokeEffect`（提取 `Time.deltaTime`）。`1536×1536` 超大地图实测 `update_components` **`-96.7% ~ -96.9%`（`-4.27 ~ -4.53 ms/f`）**，6 号常规存档实测 **`-18.7% ~ -35.3%`**。**强烈推荐常开**。 |
 
 ---
 
@@ -117,14 +121,14 @@ SmoothWorldBox 通过 `HarmonyGuard` 在 `PostInit`、首帧后 `PostStartup` �
 - **`DegradedByConflict (patches=0)`**：检测到其他 Mod 对该子路径的目标方法或伴随方法存在生效中的 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子热摘除并降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速；当外部冲突（如 `DiplomacyOverhaul` 的 `vd_perf_enabled` 软开关）关闭后，将在约 `1.5s` 内自动热恢复为 `Active`。
 - **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑（永不自动恢复），避免游戏崩溃或存档损坏。
 
-> **真实第三方大 Mod 共存实测（v0.5.1，WorldBox `0.51.2`）**：
-> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：零直接冲突，全 16 个默认模块 `Active`；6 号大人口存档两轮整帧均值 **`-17.5%`**，`1536×1536` 超大地图（`9,216` chunks、`~120k` 建筑）零越界、整帧 **`-14.4%`**。
-> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启其自带 `vd_perf_enabled` 时自动精准降级 7 个重叠子路径、其余 9 个默认模块协同加速（整帧均值 **`-10.2%`**）；关闭 `vd_perf_enabled` 后约 `1.5s` 内自动热恢复全部 16 个默认模块（整帧均值 **`-22.1%`**）。
-> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-10.2%`**，14 号小人口存档稳定 `120.0 FPS` 零负优化。
+> **真实第三方大 Mod 共存实测（v0.6.0，WorldBox `0.51.2`）**：
+> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 19 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`112k–133k` 建筑）两轮叠加整帧均值 **`-34.1%`（`-7.22 ms`）**，`update_components` **`-96.8%`**。
+> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级 7 个重叠旧模块，而 **v0.6.0 新增的 3 个模块与 `DiplomacyOverhaul.Perf` 零重叠**，可协同 `Active=12` 全力加速。
+> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-11.9%`（`-2.81 ms`）**（较 v0.5.1 `-10.2%` 进一步提升），14 号小人口存档稳定 `120.0 FPS` 零负优化。
 
-> **注（诚实淘汰记录）**：
+> **注（诚实淘汰与演进记录）**：
 > - `cities`（`CityManager.update`，v0.3 实证）：纯统计段仅 `0.112 ms/f`，`updateCityStatus` 每帧仅 `1.61` 个脏城市且含非线程安全随机遍历，近半为高冲突玩法 AI，故不强行并行化。
-> - `buildings_components`（`BatchBuildings.updateComponents`，v0.5 实证）：经单路隔离两轮实测负优化（`+10.2% / +16.0%`，因 Phase 0 探针自身计时放大了 `Wheat` 开销，原版实际仅 `0.54–0.68 ms/f`），跨批线程屏障开销高于纯加法收益，已诚实淘汰移除。
+> - `buildings_components`（`BatchBuildings.updateComponents` 跨批 `Parallel.For`，v0.5 实证）：单路隔离两轮负优化（`+10.2% / +16.0%`）并已诚实淘汰；**v0.6.0** 查明真正根因（`FULL_IDLE` 满果子 `BuildingFruitGrowth` 反复查询 `HashSet<string>.Contains("has_resources")`），改用零线程池**稀疏活跃缓存** `buildings_components_fast` 后彻底反转，在 `1536×1536` 上达成 **`-96.8%`（`-4.40 ms/f`）**、在常规 6 号存档上达成 **`-17.4% ~ -35.3%`**。
 
 ---
 

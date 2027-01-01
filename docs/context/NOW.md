@@ -1,12 +1,31 @@
 # NOW.md — 当前状态与下一步
 
-> 最后更新：`2027-01-01`（对象：完成 SmoothWorldBox v0.5.1 双真实第三方大 Mod——`TidesAndCities 0.38.0` 与 `DiplomacyOverhaul v0.18.0`——实战兼容性深度审计、三阶段动态冲突复检与热摘除/恢复加固、`1536×1536` 超大地图边界压测及 8 组全矩阵实机验收）
+> 最后更新：`2027-01-01`（对象：完成 SmoothWorldBox v0.6.0 P0 三大核心热点无损深挖、`diff=0` 严格等价探针、单路隔离实证留存、`1536×1536` 超大地图破案反转及全矩阵实机验收）
 
 ## 当前目标
 
-完成 **SmoothWorldBox v0.5.1** 交付收口（文档同步、36 项配置 1:1 / 隐私 / 断链核验、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.5.1`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 及原有 Mod。
+完成 **SmoothWorldBox v0.6.0** 交付收口（文档同步、40 项配置 1:1 / 隐私 / 断链核验、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.6.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
 
 ## 已核实进展
+
+- **v0.6.0 P0 三大核心热点无损加速与 `1536×1536` 破案反转（全部 3 条留存，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#12-v060-p0-三大核心热点无损深挖破案反转与全矩阵实机验收)）**：
+  - **Phase 0 零失真白箱破案**：
+    - `u5_curTileAction`：6 号存档 `0.864–0.952 ms/f`，**`99.6%–99.9%`** 为提前跳过或普通平地零操作；`WorldBehaviourActionFire._tiles/_fires` 与 `WorldTile.setFireData` 严格同步。
+    - `stasuses`：常规起量后稳态达 `2,600–2,800` 状态（`0.86–0.92 ms/f`），`1536×1536` 达 `1,664` 状态（`0.49–0.55 ms/f`）。
+    - **`buildings.update_components`（重大破案）**：`1536×1536`（`116k` 建筑、515 batch）高达 `4.296 ms/f`，根因为 `c_components` 中 **100%（7,241/7,241）为 `FULL_IDLE` 满果子 `BuildingFruitGrowth`**，每帧反复执行 `HashSet<string>.Contains("has_resources")` 冷缓存查询（单次 `0.9523 ms/tick`）。
+  - **新增 3 条严格等价 `diff=0` 子路径（均接入三阶段 `HarmonyGuard`、`bool __runOriginal` 防护及单子路径热摘除/恢复）**：
+    - `actor_tile_action_fast`：零线程池火焰计数无损快筛，6 号存档单路隔离 **`-36.2% / -36.5%`**；
+    - `status_update_fast`：低数量单遍融合 + 免空扫 `checkDead`、高数量无锁并行计时预筛（兼容第三方自定义 `StatusAsset`），6 号存档单路隔离 **`-60.6% / -77.9%`**，`1536×1536` **`-61.5% / -69.3%`**；
+    - `buildings_components_fast`：彻底取代 v0.5 已淘汰跨批并行老路，零线程池**按批稀疏活跃缓存**休眠满果子灌木与空操作 `Beehive` + 事件精准唤醒 + 内联 `Wheat`/`BuildingSmokeEffect`，`1536×1536` 单路隔离 **`-96.6% / -96.9%`（`-4.170 / -4.427 ms/f`）**、6 号常规存档 **`-17.4% / -28.9%`**。
+  - **冻结快照等价探针（全部 `diff=0`）**：6 号存档（`7,946` 单位 / `3,049` 组件）与 `1536×1536`（`2,000` 单位 / `6,324` 满果子灌木）全部 3 项（含合成火焰测试与果树采摘唤醒测试）一次性 `diff=0` 通过。
+  - **全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）**：
+    - **M1**（全默认 19 模块，`DO Perf=OFF`，6 号存档 3 轮，`120FPS` 共存）：`19/1/0`，整帧 **`-15.5% / -22.0% / -20.1%`**（均 **`-19.2%` / `-5.51 ms`**，`35.1 → 43.5 FPS`，P95 **`-9.85 ms`**）；`u5 -35.6%~-38.1%`、`stat -74.9%~-76.8%`、`bComp -18.7%~-35.3%`。
+    - **M2**（14 号小人口）：`8.35 / 8.34 / 8.34 ms`（`0.0%`，`120.0 FPS` 稳定），`bComp -94.4%`。
+    - **M3**（**`1536×1536` `tides_endless`**，2,000 单位 / `112k–133k` 建筑，2 轮）：整帧 **`-33.4% / -34.8%`**（均 **`-34.1%` / `-7.22 ms`**，P95 `31.08/32.83 → 20.92/20.59 ms`）；`bComp -96.7%/-96.9%`、`u5 -39.8%/-40.2%`、`stat -65.5%/-73.8%`；零越界/零 OOM。
+    - **M4**（**三方同开** `SWB + TAC + DO Perf=ON + 120FPS`，6 号存档 2 轮）：`12/8/0`（v0.6.0 新增 3 模块与 DO 零重叠！），整帧 **`-10.2% / -13.7%`**（均 **`-11.9%` / `-2.81 ms`**）。
+    - **M5**（**三方同开**，14 号小人口）：`8.34 / 8.33 / 8.35 ms`（`-0.2%`，`120.0 FPS` 稳定）。
+    - **合成冲突探针**：3/3 新子路径精准单子路径降级为 `DegradedByConflict (patches=0, trips=0)`，其余 18 模块保持 `Active`。
+  - **离线零警告构建与部署**：版本号升至 `0.6.0`，`dotnet build -c Release --no-incremental` 达成 **`0 Warning(s), 0 Error(s)`**；同步更新 **40** 项配置 1:1 文档（[../USER_GUIDE.md](../USER_GUIDE.md) 与 `src/SmoothWorldBox/guide.html`）；已部署纯净 `v0.6.0` 至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`。
 
 - **v0.5.1 真实第三方大 Mod 深度兼容性加固与 8 组实机联调闭环**（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#11-v051-真实第三方大-mod-深度兼容性审计与实机联调实证tidesandcities-0380--diplomacyoverhaul-v0180)）：
   - **核心守卫升级**：`FeatureCircuitBreaker` + `HarmonyGuard` 升级为声明式 `FeaturePatchPlan` + 三阶段复检（`PostInit` + `PostStartup` + 运行期 `1.5s` / `PostLoad`）+ 单子路径精准热摘除/恢复 + `DiplomacyOverhaul.Perf` fail-safe 软开关透传识别（`Opt.verify == false && Opt.<flag> == false`）；全 17 个 Pilot 接入 `bool __runOriginal` 短路防守，并补齐 `MetaDirtyBuildingsParallel`（`CityManager`/`WildKingdomsManager.beginChecksBuildings`）、`EnemiesFinderFastPilot`（`BaseSimObject.findEnemyObjectTarget(bool)`）与 `RegionPathCacheOptimizer`（原子预检 + `RegionPathFinder.startWave`）漏扫伴随方法。

@@ -243,6 +243,32 @@
       "Type": "SWITCH",
       "BoolVal": true,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnEnemiesFinderFastChanged"
+    },
+    {
+      "Id": "swb_enable_actor_tile_action_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnActorTileActionFastChanged"
+    },
+    {
+      "Id": "swb_enable_status_update_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnStatusUpdateFastChanged"
+    },
+    {
+      "Id": "swb_min_parallel_statuses",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelStatusesChanged"
+    },
+    {
+      "Id": "swb_enable_buildings_components_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnBuildingsComponentsFastChanged"
     }
   ],
   "FramePacing": [

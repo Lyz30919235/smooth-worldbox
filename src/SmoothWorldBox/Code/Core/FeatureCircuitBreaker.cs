@@ -43,6 +43,9 @@ namespace SmoothWorldBox.Core
         public const string KeyFavSwitcherScan = "fav_switcher_scan";
         public const string KeyMetaHistory = "meta_history_collect";
         public const string KeyEnemiesFinderFast = "enemies_finder_fast";
+        public const string KeyActorTileActionFast = "actor_tile_action_fast";
+        public const string KeyStatusUpdateFast = "status_update_fast";
+        public const string KeyBuildingsComponentsFast = "buildings_components_fast";
         public const string KeyAdaptiveFps = "adaptive_fps_unlock";
 
         private static readonly object SyncLock = new object();

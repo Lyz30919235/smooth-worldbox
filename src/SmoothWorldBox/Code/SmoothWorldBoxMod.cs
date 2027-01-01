@@ -92,6 +92,18 @@ namespace SmoothWorldBox
                 "EnemiesFinder Fast Cache Path",
                 "索敌空间缓存快速路径");
             FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyActorTileActionFast,
+                "Actor Tile Action Fast Filter",
+                "单位地形交互无损快筛");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyStatusUpdateFast,
+                "Status Update Fused/Parallel Path",
+                "状态更新融合与并行预筛");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyBuildingsComponentsFast,
+                "Building Components Sparse Cache",
+                "建筑组件稀疏活跃缓存");
+            FeatureCircuitBreaker.Register(
                 FeatureCircuitBreaker.KeyAdaptiveFps,
                 "Adaptive Frame Rate Unlock (Opt-In)",
                 "自适应帧率解锁（可选）");
@@ -105,7 +117,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.5.1 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.6.0 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -135,6 +147,9 @@ namespace SmoothWorldBox
             FavSwitcherScanPilot.RegisterPatches(_harmonyGuard);
             MetaHistoryCollectPilot.RegisterPatches(_harmonyGuard);
             EnemiesFinderFastPilot.RegisterPatches(_harmonyGuard);
+            ActorTileActionFastPilot.RegisterPatches(_harmonyGuard);
+            StatusUpdateFastPilot.RegisterPatches(_harmonyGuard);
+            BuildingComponentsFastPilot.RegisterPatches(_harmonyGuard);
             AdaptiveFpsPilot.RegisterPatches(_harmonyGuard);
             ConfigGuideButton.Install();
             SyncPilotStates();
@@ -244,6 +259,9 @@ namespace SmoothWorldBox
             QuantumFavoriteItemsPilot.ClearScratch();
             ActorsFillVisiblePilot.ClearScratch();
             EnemiesFinderFastPilot.ClearScratch();
+            ActorTileActionFastPilot.ClearScratch();
+            StatusUpdateFastPilot.ClearScratch();
+            BuildingComponentsFastPilot.ClearScratch();
             AdaptiveFpsPilot.RestoreVanillaFrameRate();
             PerfCollector.Shutdown();
             ConfigGuideButton.Uninstall();
@@ -306,6 +324,15 @@ namespace SmoothWorldBox
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyEnemiesFinderFast,
                 ModSettings.EnableEnemiesFinderFast ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyActorTileActionFast,
+                ModSettings.EnableActorTileActionFast ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyStatusUpdateFast,
+                ModSettings.EnableStatusUpdateFast ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyBuildingsComponentsFast,
+                ModSettings.EnableBuildingsComponentsFast ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyAdaptiveFps,
                 ModSettings.EnableAdaptiveFps ? FeatureStatus.Active : FeatureStatus.DisabledByUser);

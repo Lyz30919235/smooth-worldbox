@@ -247,8 +247,8 @@
       <div class="header-row">
         <div>
           <h1>
-            <span class="zh">SmoothWorldBox v0.5.1 — 使用说明与全开关注释</span>
-            <span class="en">SmoothWorldBox v0.5.1 — User Guide &amp; Config Reference</span>
+            <span class="zh">SmoothWorldBox v0.6.0 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.6.0 — User Guide &amp; Config Reference</span>
           </h1>
           <p class="subtitle">
             <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
@@ -266,7 +266,7 @@
         <a href="#group-pilots"><span class="zh">2. 核心与元对象调优</span><span class="en">2. Core &amp; Meta Pilots</span></a>
         <a href="#group-simzones"><span class="zh">3. 空间索引 (SimZones)</span><span class="en">3. SimZones</span></a>
         <a href="#group-renderprep"><span class="zh">4. 渲染准备层 (RenderingPrep)</span><span class="en">4. RenderingPrep (v0.4)</span></a>
-        <a href="#group-worldtick"><span class="zh">5. 世界循环无损加速 (WorldTick)</span><span class="en">5. WorldTick (v0.5)</span></a>
+        <a href="#group-worldtick"><span class="zh">5. 世界循环无损加速 (WorldTick)</span><span class="en">5. WorldTick (v0.5–v0.6)</span></a>
         <a href="#group-framepacing"><span class="zh">6. 自适应帧率控制 (可选)</span><span class="en">6. FramePacing (Opt-In)</span></a>
         <a href="#compat"><span class="zh">冲突降级与状态徽章</span><span class="en">Conflict Guard &amp; Badges</span></a>
         <a href="#presets"><span class="zh">场景推荐预设</span><span class="en">Recommended Presets</span></a>
@@ -716,7 +716,7 @@
     </section>
 
     <section id="group-worldtick">
-      <h2><span class="zh">5. 分组：WorldTick（世界循环无损加速 · v0.5）</span><span class="en">5. Group: WorldTick (Lossless World Tick · v0.5)</span></h2>
+      <h2><span class="zh">5. 分组：WorldTick（世界循环无损加速 · v0.5–v0.6）</span><span class="en">5. Group: WorldTick (Lossless World Tick · v0.5–v0.6)</span></h2>
       <div class="option-grid">
         <div class="option-card" data-search="swb_enable_actors_fill_visible visible actors parallel 可见 单位 列表 并行">
           <div class="option-head">
@@ -813,6 +813,62 @@
           <p class="option-desc">
             <span class="zh">不动战斗 AI 本体，仅用扁平 <code>chunk.id</code> 槽位、按帧王国敌对缓存与零装箱循环加速 <code>EnemiesFinder</code>，行为 100% 等价，6 号存档实测 <code>b3_findEnemyTarget -16.4% ~ -21.8%</code>。</span>
             <span class="en">Accelerates <code>EnemiesFinder</code> with flat chunk-id slots, per-frame kingdom enemy cache, and zero-boxing loops without touching combat AI.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_actor_tile_action_fast u5 tile action fire 地形 交互 快筛">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">单位地形交互无损快筛</span><span class="en">Actor Tile Action Fast Filter</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_actor_tile_action_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">结合全图/分区火焰计数快速跳过普通平地零操作单位（实测 99.6%–99.9%），命中单位严格按原版顺序调用 <code>Actor.u5_curTileAction()</code>。6 号存档实测 <code>u5_curTileAction -35.6% ~ -38.1%</code>，<code>1536×1536</code> 实测 <code>-40.0%</code>。</span>
+            <span class="en">Uses global/zone fire counters to skip harmless ground no-op actors (99.6%-99.9%) with exact vanilla fallback order.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_status_update_fast status statuses update parallel 状态 更新 融合 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">状态更新融合与并行预筛</span><span class="en">Status Update Fused/Parallel Path</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_status_update_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">低状态数走单遍融合并跳过无死亡状态 <code>checkDead</code> 空扫；高状态数自动切入无锁并行计时预筛与主线程有序提交，兼容第三方自定义 <code>StatusAsset</code>。6 号存档稳态实测 <code>stasuses -74.9% ~ -76.8%</code>。</span>
+            <span class="en">Fuses single-pass update and skips empty checkDead below threshold; parallelizes pure timers and prefilters above threshold while preserving custom StatusAsset compatibility.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_statuses status threshold 状态 并行 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">状态并行最小数量阈值</span><span class="en">Min Parallel Statuses</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_statuses</span>
+              <span class="badge slider"><span class="zh">默认：1024 (256–8192)</span><span class="en">Default: 1024 (256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界活跃状态总数达到此值后才对 <code>StatusManager.update</code> 启用无锁并行预筛，低数量自动走单遍融合快速路径。</span>
+            <span class="en">Minimum active status count before enabling lock-free parallel status prefiltering.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_buildings_components_fast building components fruit wheat smoke 建筑 组件 稀疏 缓存 果树">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">建筑组件稀疏活跃缓存</span><span class="en">Building Components Sparse Cache</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_buildings_components_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">零线程池开销按批维护有序活跃建筑组件列表，休眠满果子空转灌木（消除冷缓存 <code>HashSet&lt;string&gt;.Contains("has_resources")</code>）与空操作蜂巢并按事件精准唤醒，内联小麦与烟雾组件。<code>1536×1536</code> 超大地图实测 <code>update_components -96.7% ~ -96.9% (-4.27 ~ -4.53 ms/f)</code>，6 号常规存档 <code>-18.7% ~ -35.3%</code>。</span>
+            <span class="en">Maintains zero-thread per-batch active component caches, sleeps FULL_IDLE fruit bushes and no-op beehives with event-driven waking, and inlines Wheat/Smoke updates.</span>
           </p>
         </div>
       </div>
@@ -917,8 +973,8 @@
     </section>
 
     <footer>
-      <span class="zh">SmoothWorldBox v0.5.1 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
-      <span class="en">SmoothWorldBox v0.5.1 · MIT License · Offline local documentation bundled with the mod</span>
+      <span class="zh">SmoothWorldBox v0.6.0 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
+      <span class="en">SmoothWorldBox v0.6.0 · MIT License · Offline local documentation bundled with the mod</span>
     </footer>
   </main>
 

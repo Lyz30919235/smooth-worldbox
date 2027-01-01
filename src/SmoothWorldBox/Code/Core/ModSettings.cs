@@ -57,6 +57,13 @@ namespace SmoothWorldBox.Core
 
         public static bool EnableEnemiesFinderFast = true;
 
+        public static bool EnableActorTileActionFast = true;
+
+        public static bool EnableStatusUpdateFast = true;
+        public static int MinParallelStatuses = 1024;
+
+        public static bool EnableBuildingsComponentsFast = true;
+
         public static bool EnableAdaptiveFps = false;
         public static int AdaptiveFpsTarget = 120;
 
@@ -114,6 +121,15 @@ namespace SmoothWorldBox.Core
 
         public static bool EffectiveEnemiesFinderFast =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableEnemiesFinderFast) : EnableEnemiesFinderFast;
+
+        public static bool EffectiveActorTileActionFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableActorTileActionFast) : EnableActorTileActionFast;
+
+        public static bool EffectiveStatusUpdateFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableStatusUpdateFast) : EnableStatusUpdateFast;
+
+        public static bool EffectiveBuildingsComponentsFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableBuildingsComponentsFast) : EnableBuildingsComponentsFast;
 
         public static void LoadFrom(ModConfig config)
         {
@@ -174,6 +190,13 @@ namespace SmoothWorldBox.Core
 
             EnableEnemiesFinderFast = ReadBool(config, "WorldTick", "swb_enable_enemies_finder_fast", EnableEnemiesFinderFast);
 
+            EnableActorTileActionFast = ReadBool(config, "WorldTick", "swb_enable_actor_tile_action_fast", EnableActorTileActionFast);
+
+            EnableStatusUpdateFast = ReadBool(config, "WorldTick", "swb_enable_status_update_fast", EnableStatusUpdateFast);
+            MinParallelStatuses = ClampInt(ReadInt(config, "WorldTick", "swb_min_parallel_statuses", MinParallelStatuses), 256, 8192);
+
+            EnableBuildingsComponentsFast = ReadBool(config, "WorldTick", "swb_enable_buildings_components_fast", EnableBuildingsComponentsFast);
+
             EnableAdaptiveFps = ReadBool(config, "FramePacing", "swb_enable_adaptive_fps", EnableAdaptiveFps);
             AdaptiveFpsTarget = ClampInt(ReadInt(config, "FramePacing", "swb_adaptive_fps_target", AdaptiveFpsTarget), 60, 240);
         }
@@ -212,6 +235,10 @@ namespace SmoothWorldBox.Core
         public static void OnMetaHistoryChanged(bool value) => EnableMetaHistory = value;
         public static void OnMinParallelHistoryUnitsChanged(int value) => MinParallelHistoryUnits = ClampInt(value, 256, 8192);
         public static void OnEnemiesFinderFastChanged(bool value) => EnableEnemiesFinderFast = value;
+        public static void OnActorTileActionFastChanged(bool value) => EnableActorTileActionFast = value;
+        public static void OnStatusUpdateFastChanged(bool value) => EnableStatusUpdateFast = value;
+        public static void OnMinParallelStatusesChanged(int value) => MinParallelStatuses = ClampInt(value, 256, 8192);
+        public static void OnBuildingsComponentsFastChanged(bool value) => EnableBuildingsComponentsFast = value;
         public static void OnAdaptiveFpsChanged(bool value) => EnableAdaptiveFps = value;
         public static void OnAdaptiveFpsTargetChanged(int value) => AdaptiveFpsTarget = ClampInt(value, 60, 240);
 

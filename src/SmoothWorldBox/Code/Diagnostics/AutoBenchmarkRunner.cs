@@ -75,12 +75,19 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _metaHistoryOverride;
         private static bool _hasEnemiesFinderFastOverride;
         private static bool _enemiesFinderFastOverride;
+        private static bool _hasActorTileActionFastOverride;
+        private static bool _actorTileActionFastOverride;
+        private static bool _hasStatusUpdateFastOverride;
+        private static bool _statusUpdateFastOverride;
+        private static bool _hasBuildingsComponentsFastOverride;
+        private static bool _buildingsComponentsFastOverride;
         private static bool _hasAdaptiveFpsOverride;
         private static bool _adaptiveFpsOverride;
         private static string _generateMapSize = string.Empty;
         private static int _spawnUnits;
         private static bool _testDoPerfToggle;
         private static bool _forceDoPerfOff;
+        private static bool _doPerfForceApplied;
         private static bool _doPerfOrigSaved;
         private static bool _doPerfOrigVal = true;
         private static bool _quitAfter = true;
@@ -109,6 +116,9 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _origFavSwitcherScan;
         private static bool _origMetaHistory;
         private static bool _origEnemiesFinderFast;
+        private static bool _origActorTileActionFast;
+        private static bool _origStatusUpdateFast;
+        private static bool _origBuildingsComponentsFast;
         private static bool _origAdaptiveFps;
 
         public static bool IsActive =>
@@ -140,11 +150,15 @@ namespace SmoothWorldBox.Diagnostics
             _hasFavSwitcherScanOverride = false;
             _hasMetaHistoryOverride = false;
             _hasEnemiesFinderFastOverride = false;
+            _hasActorTileActionFastOverride = false;
+            _hasStatusUpdateFastOverride = false;
+            _hasBuildingsComponentsFastOverride = false;
             _hasAdaptiveFpsOverride = false;
             _generateMapSize = string.Empty;
             _spawnUnits = 0;
             _testDoPerfToggle = false;
             _forceDoPerfOff = false;
+            _doPerfForceApplied = false;
             _doPerfOrigSaved = false;
             _doPerfOrigVal = true;
             _autosavesDisabled = false;
@@ -310,8 +324,9 @@ namespace SmoothWorldBox.Diagnostics
                         break;
 
                     case AutoState.DoPerfForceOffWait:
-                        if (_stateTimer < 0.05f)
+                        if (!_doPerfForceApplied)
                         {
+                            _doPerfForceApplied = true;
                             TrySetDoPerfInMemory(false);
                         }
                         if (_stateTimer >= 2.5f)
@@ -342,6 +357,9 @@ namespace SmoothWorldBox.Diagnostics
                             _origFavSwitcherScan = ModSettings.EnableFavSwitcherScan;
                             _origMetaHistory = ModSettings.EnableMetaHistory;
                             _origEnemiesFinderFast = ModSettings.EnableEnemiesFinderFast;
+                            _origActorTileActionFast = ModSettings.EnableActorTileActionFast;
+                            _origStatusUpdateFast = ModSettings.EnableStatusUpdateFast;
+                            _origBuildingsComponentsFast = ModSettings.EnableBuildingsComponentsFast;
                             _origAdaptiveFps = ModSettings.EnableAdaptiveFps;
                             _savedUserSettings = true;
                         }
@@ -379,6 +397,12 @@ namespace SmoothWorldBox.Diagnostics
                             ModSettings.EnableMetaHistory = _metaHistoryOverride;
                         if (_hasEnemiesFinderFastOverride)
                             ModSettings.EnableEnemiesFinderFast = _enemiesFinderFastOverride;
+                        if (_hasActorTileActionFastOverride)
+                            ModSettings.EnableActorTileActionFast = _actorTileActionFastOverride;
+                        if (_hasStatusUpdateFastOverride)
+                            ModSettings.EnableStatusUpdateFast = _statusUpdateFastOverride;
+                        if (_hasBuildingsComponentsFastOverride)
+                            ModSettings.EnableBuildingsComponentsFast = _buildingsComponentsFastOverride;
                         if (_hasAdaptiveFpsOverride)
                             ModSettings.EnableAdaptiveFps = _adaptiveFpsOverride;
                         SmoothWorldBoxMod.SyncPilotStates();
@@ -592,6 +616,9 @@ namespace SmoothWorldBox.Diagnostics
                 ModSettings.EnableFavSwitcherScan = _origFavSwitcherScan;
                 ModSettings.EnableMetaHistory = _origMetaHistory;
                 ModSettings.EnableEnemiesFinderFast = _origEnemiesFinderFast;
+                ModSettings.EnableActorTileActionFast = _origActorTileActionFast;
+                ModSettings.EnableStatusUpdateFast = _origStatusUpdateFast;
+                ModSettings.EnableBuildingsComponentsFast = _origBuildingsComponentsFast;
                 ModSettings.EnableAdaptiveFps = _origAdaptiveFps;
                 _savedUserSettings = false;
                 SmoothWorldBoxMod.SyncPilotStates();
@@ -627,7 +654,7 @@ namespace SmoothWorldBox.Diagnostics
                 {
                     sb.AppendLine($"Experiment: {_experimentLabel}");
                 }
-                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}, mapEdges={ModSettings.EnableMapEdgesRedraw}, mapUnitLayer={ModSettings.EnableMapUnitLayer}, qsFamily={ModSettings.EnableQsFamilyIcons}, qsFavItems={ModSettings.EnableQsFavoriteItems}, actorsFillVis={ModSettings.EnableActorsFillVisible}, favScan={ModSettings.EnableFavSwitcherScan}, metaHist={ModSettings.EnableMetaHistory}, enemiesFast={ModSettings.EnableEnemiesFinderFast}, adaptiveFps={ModSettings.EnableAdaptiveFps}");
+                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}, mapEdges={ModSettings.EnableMapEdgesRedraw}, mapUnitLayer={ModSettings.EnableMapUnitLayer}, qsFamily={ModSettings.EnableQsFamilyIcons}, qsFavItems={ModSettings.EnableQsFavoriteItems}, actorsFillVis={ModSettings.EnableActorsFillVisible}, favScan={ModSettings.EnableFavSwitcherScan}, metaHist={ModSettings.EnableMetaHistory}, enemiesFast={ModSettings.EnableEnemiesFinderFast}, tileActFast={ModSettings.EnableActorTileActionFast}, statusFast={ModSettings.EnableStatusUpdateFast}, bldCompFast={ModSettings.EnableBuildingsComponentsFast}, adaptiveFps={ModSettings.EnableAdaptiveFps}");
                 if (ProbeLog.Length > 0)
                 {
                     sb.AppendLine("=== Dynamic Probe / Temp Map Log ===");
@@ -791,6 +818,21 @@ namespace SmoothWorldBox.Diagnostics
             {
                 _hasEnemiesFinderFastOverride = true;
                 _enemiesFinderFastOverride = eff;
+            }
+            if (TryReadBool(json, "enableActorTileActionFast", out bool ataf))
+            {
+                _hasActorTileActionFastOverride = true;
+                _actorTileActionFastOverride = ataf;
+            }
+            if (TryReadBool(json, "enableStatusUpdateFast", out bool suf))
+            {
+                _hasStatusUpdateFastOverride = true;
+                _statusUpdateFastOverride = suf;
+            }
+            if (TryReadBool(json, "enableBuildingsComponentsFast", out bool bcf))
+            {
+                _hasBuildingsComponentsFastOverride = true;
+                _buildingsComponentsFastOverride = bcf;
             }
             if (TryReadBool(json, "enableAdaptiveFps", out bool afps))
             {

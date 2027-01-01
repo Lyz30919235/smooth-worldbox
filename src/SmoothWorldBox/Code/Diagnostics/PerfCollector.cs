@@ -241,7 +241,7 @@ namespace SmoothWorldBox.Diagnostics
         public static string BuildReportText()
         {
             StringBuilder sb = new StringBuilder(4096);
-            sb.AppendLine("=== SmoothWorldBox v0.5.1 Diagnostic Report ===");
+            sb.AppendLine("=== SmoothWorldBox v0.6.0 Diagnostic Report ===");
             sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
             sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
@@ -282,6 +282,9 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"FavSwitcherScan: itemPar={Interlocked.Read(ref FavSwitcherScanPilot.ItemParallelRuns)} (ser={Interlocked.Read(ref FavSwitcherScanPilot.ItemSerialRuns)}, last={FavSwitcherScanPilot.LastItemWallMs:F3}ms), unitPar={Interlocked.Read(ref FavSwitcherScanPilot.UnitParallelRuns)} (ser={Interlocked.Read(ref FavSwitcherScanPilot.UnitSerialRuns)}, last={FavSwitcherScanPilot.LastUnitWallMs:F3}ms)");
             sb.AppendLine($"MetaHistoryCollect: par={Interlocked.Read(ref MetaHistoryCollectPilot.ParallelRuns)} (last={MetaHistoryCollectPilot.LastTotalMs:F3}ms, homeFixes={MetaHistoryCollectPilot.LastHomeChecksMain}, fb={Interlocked.Read(ref MetaHistoryCollectPilot.SerialFallbacks)})");
             sb.AppendLine($"EnemiesFinderFast: calls={Interlocked.Read(ref EnemiesFinderFastPilot.FastCalls)}, hits={Interlocked.Read(ref EnemiesFinderFastPilot.FastHits)}, misses={Interlocked.Read(ref EnemiesFinderFastPilot.FastMisses)}, lastClear={EnemiesFinderFastPilot.LastClearMs:F3}ms");
+            sb.AppendLine($"ActorTileActionFast: calls={Interlocked.Read(ref ActorTileActionFastPilot.FastCalls)}, skip={Interlocked.Read(ref ActorTileActionFastPilot.SkippedNoop)}, hits={Interlocked.Read(ref ActorTileActionFastPilot.FallbackHits)}");
+            sb.AppendLine($"StatusUpdateFast: single={Interlocked.Read(ref StatusUpdateFastPilot.SinglePassRuns)}, par={Interlocked.Read(ref StatusUpdateFastPilot.ParallelRuns)}, skipDead={Interlocked.Read(ref StatusUpdateFastPilot.CheckDeadSkipped)}, lastCnt={Interlocked.Read(ref StatusUpdateFastPilot.LastCount)}");
+            sb.AppendLine($"BuildingComponentsFast: calls={Interlocked.Read(ref BuildingComponentsFastPilot.FastCalls)}, emptySkip={Interlocked.Read(ref BuildingComponentsFastPilot.EmptyBatchSkips)}, rebuilds={Interlocked.Read(ref BuildingComponentsFastPilot.CacheRebuilds)}, sleepSkip={Interlocked.Read(ref BuildingComponentsFastPilot.SleepingSkippedOnRebuild)}, dispatched={Interlocked.Read(ref BuildingComponentsFastPilot.ActiveDispatched)}, wake={Interlocked.Read(ref BuildingComponentsFastPilot.WakeEvents)}");
             sb.AppendLine($"AdaptiveFps: enabled={ModSettings.EnableAdaptiveFps}, target={ModSettings.AdaptiveFpsTarget}, boosted={AdaptiveFpsPilot.IsBoosted}, applied={AdaptiveFpsPilot.CurrentAppliedFps}, ema={AdaptiveFpsPilot.EmaFrameMs:F2}ms");
 
             sb.AppendLine("--- Features & Conflict Status ---");

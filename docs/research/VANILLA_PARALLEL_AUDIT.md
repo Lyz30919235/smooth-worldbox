@@ -426,3 +426,69 @@
 | **C2** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（14 号小人口 `13–40`，1 轮） | `9 / 8 / 0` | `8.34 / 8.34 / 8.33` | `+0.1%`（`+0.01 ms`） | 零负优化（`120.0 FPS` 稳定） |
 
 > \* 注（如实记录观察边界）：**B1** 报告末态快照中 `qs_favorite_items` 与 `fav_switcher_scan` 处于 `Active`（其余 5 个重叠模块为 `DegradedByConflict`）；因该次 `Player.log` 被后续轮次覆盖，未进一步断定触发原因；在 **B2**、**B3**、**C1**、**C2** 四组实测中，全部 7 个重叠模块在 `DO Perf=ON` 时均精准保持 `DegradedByConflict (patches=0)`，且 **B2** 的 `ON→OFF→ON` 探针已 100% 证实运行期自动热恢复与热摘除闭环可靠。
+
+---
+
+## 12. v0.6.0 P0 三大核心热点无损深挖、破案反转与全矩阵实机验收
+
+> 核验日期：`2027-01-01`；环境：WorldBox `0.51.2` + NeoModLoader `1.2.0.1` + Unity `2022.3.60f1`（保留 `TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod 完整共存，全程正常图形模式、只读 + SaveGuard）。
+
+### 12.1 Phase 0 零失真白箱根因剖析（吸取 v0.5 插桩教训，全程无逐项 `Stopwatch`）
+
+1. **`u5_curTileAction`（`BatchActors.u5_curTileAction`）**：
+   - P0-1（6 号存档 `DO Perf=ON`，`7,691` 单位）：原生 Bench **`0.952 ms/f`**；`skip_update_done=1,055 (13.9%)` + `pure_noop_ground=6,517 (85.8%)` = **`99.7%`** 无需主线程操作，仅 `hit_non_ground=26 (0.3%)`。
+   - P0-2（6 号存档 `DO Perf=OFF`，`7,639` 单位）：原生 Bench **`0.864 ms/f`**；**`99.6%`** 跳过/无操作，仅 `hit_non_ground=30 (0.4%)`。
+   - P0-3（`1536×1536`，`2,000` 单位）：原生 Bench **`0.281 ms/f`**；**`99.9%`** 跳过/无操作，仅 `hit_non_ground=2 (0.1%)`。
+   - 源码确认 `WorldTile.setFireData(bool)` 与 `WorldBehaviourActionFire._tiles` / `_fires` 严格同步，可零线程开销按全局与分区火焰计数做 O(1) 无损快筛。
+
+2. **`stasuses`（`StatusManager.update`）**：
+   - P0-1（`532–540` 状态）：原生 Bench `0.090 ms/f`；`sleeping` 占 `70.7%`，`has_action=17 (3.2%)`，`checkDeadReadonlyScanMs=0.0204 ms`。
+   - P0-2（`887–892` 状态）：原生 Bench `0.149 ms/f`（稳态后段涨至 **`2,600–2,800` 状态**、`0.86–0.92 ms/f`）。
+   - P0-3（`1536×1536`，`1,515` 状态）：原生 Bench `0.259–0.383 ms/f`（稳态 `1,664` 状态约 `0.49–0.55 ms/f`）。
+   - 采用两级自适应策略：低状态数（`<1024`）走单遍融合循环并在零死亡状态/零回调时跳过 `checkDead` 倒序空扫；高状态数自动切入无锁并行计时预筛 + 主线程有序提交；仅当 `StatusAsset.get_sprites_count` 等于原版默认方法句柄且 `sprite_list != null` 时工作线程直读长度，100% 兼容第三方自定义 `StatusAsset`。
+
+3. **`buildings.update_components`（`1536×1536` `4.296 ms/f` 重大破案）**：
+   - **P0-3（`1536×1536`，`116,119` 建筑、`515` batch）**：原生 Bench **`4.296 ms/f`**（`batch-level` 实测 `515/515` 全部非空，纯循环 **`2.0936 ms/f` / `4.07 us/batch`**，差值来自 `runUpdater` 计时开销）。
+   - **惊人结构**：全图 `c_components` 里的全部 **`7,241` 个组件 100.0% 都是 `BuildingFruitGrowth`（`fruit_bush`），且 `7,241/7,241 (100.0%)` 处于 `FULL_IDLE` 满果子空转态**（无需倒计时！）。
+   - **微基准铁证**：`fruit.hasResourcesToCollect() x7,241` 单次耗时高达 **`0.9523 ms/tick`**（内部走 `BaseSystemData.custom_data_flags` 的 **`HashSet<string>.Contains("has_resources")`** 字符串哈希查询！），`isUsable()` 仅 `0.1147 ms/tick`，`isNormal()` 仅 `0.0634 ms/tick`。
+   - **P0-1 / P0-2（6 号常规存档，`24,214–24,251` 建筑、`95` batch）**：`c_components` 共 `3,049–3,050` 个（`Wheat=2,908`、`BuildingBiomeFoodProducer=55`、`BuildingFruitGrowth=51` [50–51 满果子空转]、`BuildingSmokeEffect=46`、`BuildingEffectSpawnDrop=14`、`Docks=13` 等），其中纯 `Wheat` 独占的 21 个 batch 仅 `0.0144–0.0155 ms/f`（`0.7 us/batch`）。
+   - **破案反转**：彻底摒弃 v0.5 负优化的跨批 `Parallel.For` 老路，改用零线程池开销的**按批稀疏活跃组件缓存（`buildings_components_fast`）**：休眠 `FULL_IDLE` 果树与空操作 `Beehive`，通过 `setHaveResourcesToCollect` / `reset` / `setState` / `setAnimationState` / `clear` 精准唤醒或清理，内联 `Wheat` 与 `BuildingSmokeEffect`（提取单次 `Time.deltaTime`），其余/多组件/第三方自定义组件 100% 原序走原版 `Building.updateComponents`。
+
+### 12.2 冻结快照严格等价探针（全部 `diff=0`）
+
+- **6 号大人口存档（`7,946` 单位 / `24,231` 建筑）**：
+  - `TEST_U5_TILE_ACTION`：`tested=7946, fastNoop=7850, anyFire=False, diff=0, fireSynthTested=1, fireSynthDiff=0`；
+  - `TEST_STATUS_UPDATE`：`total=61, checked=61, skippedSideEffect=0, workers=4, diffSingle=0, diffPar=0, diff=0`；
+  - `TEST_BLD_COMPONENTS`：`totalInC=3049, fullIdleFruit=51, beehiveNoop=0, activeExpected=2998, cacheActiveSeen=2998, wakeOk=1, wakeDiff=0, diff=0`。
+- **`1536×1536` 超大地图（`2,000` 单位 / `88,253` 建筑）**：
+  - `TEST_U5_TILE_ACTION`：`tested=2000, fastNoop=2000, anyFire=False, diff=0, fireSynthTested=1, fireSynthDiff=0`；
+  - `TEST_STATUS_UPDATE`：`total=4, checked=4, skippedSideEffect=0, workers=4, diffSingle=0, diffPar=0, diff=0`；
+  - `TEST_BLD_COMPONENTS`：`totalInC=6324, fullIdleFruit=6324, beehiveNoop=0, activeExpected=0, cacheActiveSeen=0, wakeOk=1, wakeDiff=0, diff=0`（遥测 `calls=8087, emptySkip=8086, dispatched=1`）。
+
+### 12.3 单路隔离 A/B/A 实证（三条候选全部稳定正收益，全部留存）
+
+| 候选子路径 | 6 号大人口存档（2 轮） | `1536×1536` 超大地图（2 轮） | 14 号小人口（1 轮） | 判定 |
+| :--- | :--- | :--- | :--- | :---: |
+| `actor_tile_action_fast` | `u5_curTileAction` **`-36.2% / -36.5%`**（`-0.308 / -0.306 ms/f`） | （见 M3 叠加 `-40.0%`） | `frame +0.2%`, `u5 -8.7%`（零负优化） | **留存** |
+| `status_update_fast` | `stasuses` **`-60.6% / -77.9%`**（稳态 `-0.681 ms/f`，整帧 `-3.2%`） | `stasuses` **`-61.5% / -69.3%`**（`-0.225 / -0.342 ms/f`，整帧 `-3.9% / -2.6%`） | `frame -0.2%`, `stat -33.6%`（`par=0` 自动回退） | **留存** |
+| `buildings_components_fast` | `update_components` **`-17.4% / -28.9%`**（`-0.095 / -0.152 ms/f`） | `update_components` **`-96.6% / -96.9%`**（**`-4.170 / -4.427 ms/f`**，整帧 **`-26.7% / -24.0%`**） | `update_components` **`-93.3%`**（`-0.076 ms/f`），`frame +0.3%` | **留存** |
+
+### 12.4 全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）
+
+| 组别 | 场景与 Mod 组合 | 状态（Active / Degraded / Tripped） | 整帧 A1 / B / A2 (ms) | 整帧 Delta（均值） | v0.6.0 新增 3 子项表现 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **M1** | 全默认 19 模块（`DO Perf=OFF` 内存态，6 号存档 `7,392–7,675`，3 轮，`120FPS` 共存） | `19 / 1 / 0` | R1: `23.51 / 21.93 / 28.37`<br>R2: `28.41 / 22.51 / 29.30`<br>R3: `29.04 / 24.49 / 32.30` | **`-15.5% / -22.0% / -20.1%`**<br>（均 **`-19.2%` / `-5.51 ms`**，`35.1 → 43.5 FPS`，P95 `-9.85 ms`） | `u5`: **`-38.1% / -38.0% / -35.6%`**<br>`stat`: R2 **`-76.8%`**, R3 **`-74.9%`**<br>`bComp`: **`-18.7% / -21.9% / -35.3%`** |
+| **M2** | 全默认 19 模块（`DO Perf=OFF`，14 号小人口 `9–28`，1 轮） | `19 / 1 / 0` | `8.35 / 8.34 / 8.34` | **`0.0%`**（`120.0 FPS` 稳定） | `bComp -94.4%`（`-0.096 ms/f`），零负优化 |
+| **M3** | 全默认 19 模块（`1536×1536` `tides_endless`，`2,000` 单位 / `112k–133k` 建筑，`DO Perf=OFF`，2 轮） | `19 / 1 / 0` | R1: `20.17 / 13.94 / 21.70`<br>R2: `20.90 / 13.97 / 21.92` | **`-33.4% / -34.8%`**<br>（均 **`-34.1%` / `-7.22 ms`**，P95 `31.08/32.83 → 20.92/20.59 ms`） | `bComp`: **`-96.7% / -96.9%`**（**`-4.267 / -4.525 ms/f`**）<br>`u5`: **`-39.8% / -40.2%`**<br>`stat`: **`-65.5% / -73.8%`** |
+| **M4** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（6 号存档 `7,320–7,654`，2 轮） | `12 / 8 / 0`\* | R1: `22.65 / 20.47 / 22.96`<br>R2: `22.91 / 20.65 / 24.97` | **`-10.2% / -13.7%`**<br>（均 **`-11.9%` / `-2.81 ms`**） | `u5`: **`-38.1% / -37.8%`**<br>`stat`: **`-63.8% / -76.2%`**<br>`bComp`: **`-17.5% / -31.0%`** |
+| **M5** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（14 号小人口 `7–18`，1 轮） | `12 / 8 / 0` | `8.34 / 8.33 / 8.35` | **`-0.2%`**（`120.0 FPS` 稳定） | `bComp -94.3%`，零负优化 |
+
+> \* 注：v0.6.0 新增的 3 个模块与 `DiplomacyOverhaul.Perf` **零重叠**，故三方同开时活跃模块数由 v0.5.1 的 `9/8/0` 提升至 **`12/8/0`**，6 号存档平均收益由 `-10.2%` 提升至 **`-11.9%`**。
+
+### 12.5 新子路径合成冲突探针（3/3 精准单子路径隔离通过）
+
+- `Actor.checkDieOnGroundBoat` (Postfix) → 仅 `actor_tile_action_fast: DegradedByConflict (patches=0, trips=0)`，其余 18 个默认模块 `Active`；
+- `Status.updateAnimationFrame` (Postfix) → 仅 `status_update_fast: DegradedByConflict (patches=0, trips=0)`，其余 18 个默认模块 `Active`；
+- `BuildingFruitGrowth.update` (Postfix) → 仅 `buildings_components_fast: DegradedByConflict (patches=0, trips=0)`，其余 18 个默认模块 `Active`。
+
+> 同步修复：`AutoBenchmarkRunner.DoPerfForceOffWait` 原先依赖 `_stateTimer < 0.05f` 触发切换，在大地图单帧耗时 `>50ms` 时可能被跳过；v0.6.0 改为 `_doPerfForceApplied` 一次性布尔保证必执行。
