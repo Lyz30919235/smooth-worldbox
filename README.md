@@ -6,12 +6,12 @@
 
 ## 当前状态
 
-- **已完成（v0.4）**：
-  - 在 v0.1/v0.2/v0.3 基础上，新增零玩法冲突的 **`RenderingPrep` 渲染准备层** 4 条 1:1 独立开关与独立冲突降级子路径：`map_edges_redraw`（跳过空 GPU 上传 + 边缘区块并行）、`map_unit_layer`（小地图单位层像素并行）、`qs_family_icons`（家族物种图标并行预筛）、`qs_favorite_items`（收藏物品图标零侵入并行预筛），全部实现 **100% 比特级像素/元素等价**。
-  - 更新完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`（1:1 注释全部 **27** 项配置），在 NML 配置面板顶部及 F10 诊断窗口底部提供一键浏览器打开按钮。
-  - 离线 `dotnet build -c Release` 零警告通过；在 6 号大人口存档（`~7,115–7,645` 人口，`x5`，只读 + SaveGuard）三轮叠加实测整帧均值 **`-17.8%`（`-6.20 ms`）**、P95 降 **`11.5 ms`**、`SimZones -74.2%`、`MetaChain -49.5%`、`minimap -65.0%`、`layers -10.5%`、`qs -27.6%`；14 号小人口存档（`<500`）零负优化；4 条 v0.4 子路径合成冲突探针 **4/4** 精准单子路径降级通过（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+- **已完成（v0.5）**：
+  - 在 v0.1–v0.4 基础上，新增 **`WorldTick` 世界循环无损加速** 4 条 1:1 独立核心子路径（`actors_fill_visible`、`fav_switcher_scan`、`meta_history_collect`、`enemies_finder_fast`）与默认关闭的可选 **`FramePacing` 自适应帧率解锁**（`adaptive_fps_unlock`，自动检测外部 `120FPS` Mod 并降级）；按实证负优化诚实淘汰 `buildings_components`。
+  - 更新完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`（1:1 注释全部 **36** 项配置），在 NML 配置面板顶部及 F10 诊断窗口底部提供一键浏览器打开按钮。
+  - 离线 `dotnet build -c Release` 零警告通过；全部 4 条核心新子路径通过冻结快照 **`diff=0`** 严格等价核验；在 6 号大人口存档（`7,091–7,642` 人口，`x5`，60 帧默认口径，只读 + SaveGuard）全默认 16 模块 3 轮叠加实测整帧均值 **`-24.1%`（`-7.94 ms`，等效 `30.4 → 40.1 FPS`，`+31.9%`）**、P95 降 **`14.5 ms`**（`MetaChain -47.7%`、`SimZones -72.3%`、`minimap -63.8%`、`layers -12.9%`、`qs -34.1%`、`fv -34.0%`、`cac -44.3%`、`b3 -19.9%`）；14 号小人口存档（`<500`）零负优化；4+1 冲突探针全部精准单子路径降级通过（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
 - **使用说明与全部开关注释**：请直接阅读 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，或在游戏内打开 NeoModLoader 的 SmoothWorldBox 配置面板点击顶部 **「打开使用说明（浏览器）」** 按钮。
-- **下一步**：评估 `b3_findEnemyTarget` 只读预热方案及开展真实多第三方玩法 Mod 组合的长时联调与 `>15,000` 超大人口回归。
+- **下一步**：开展真实多第三方玩法 Mod 组合长时联调与 `>15,000` 超大人口存档回归。
 
 ## 目标运行环境
 

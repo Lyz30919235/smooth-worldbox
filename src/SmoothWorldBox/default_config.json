@@ -194,5 +194,71 @@
       "MaxIntVal": 8192,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelFavoriteItemsChanged"
     }
+  ],
+  "WorldTick": [
+    {
+      "Id": "swb_enable_actors_fill_visible",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnActorsFillVisibleChanged"
+    },
+    {
+      "Id": "swb_min_parallel_visible_actors",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelVisibleActorsChanged"
+    },
+    {
+      "Id": "swb_enable_fav_switcher_scan",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnFavSwitcherScanChanged"
+    },
+    {
+      "Id": "swb_min_parallel_fav_scan",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelFavScanChanged"
+    },
+    {
+      "Id": "swb_enable_meta_history",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMetaHistoryChanged"
+    },
+    {
+      "Id": "swb_min_parallel_history_units",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelHistoryUnitsChanged"
+    },
+    {
+      "Id": "swb_enable_enemies_finder_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnEnemiesFinderFastChanged"
+    }
+  ],
+  "FramePacing": [
+    {
+      "Id": "swb_enable_adaptive_fps",
+      "Type": "SWITCH",
+      "BoolVal": false,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnAdaptiveFpsChanged"
+    },
+    {
+      "Id": "swb_adaptive_fps_target",
+      "Type": "INT_SLIDER",
+      "IntVal": 120,
+      "MinIntVal": 60,
+      "MaxIntVal": 240,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnAdaptiveFpsTargetChanged"
+    }
   ]
 }

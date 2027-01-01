@@ -46,6 +46,20 @@ namespace SmoothWorldBox.Core
         public static bool EnableQsFavoriteItems = true;
         public static int MinParallelFavoriteItems = 512;
 
+        public static bool EnableActorsFillVisible = true;
+        public static int MinParallelVisibleActors = 1024;
+
+        public static bool EnableFavSwitcherScan = true;
+        public static int MinParallelFavScan = 1024;
+
+        public static bool EnableMetaHistory = true;
+        public static int MinParallelHistoryUnits = 1024;
+
+        public static bool EnableEnemiesFinderFast = true;
+
+        public static bool EnableAdaptiveFps = false;
+        public static int AdaptiveFpsTarget = 120;
+
         // Temporary override used strictly by BenchmarkRunner A/B/A phases.
         public static bool BenchmarkOverrideActive;
         public static bool BenchmarkPilotsEnabled;
@@ -88,6 +102,18 @@ namespace SmoothWorldBox.Core
 
         public static bool EffectiveQsFavoriteItems =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableQsFavoriteItems) : EnableQsFavoriteItems;
+
+        public static bool EffectiveActorsFillVisible =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableActorsFillVisible) : EnableActorsFillVisible;
+
+        public static bool EffectiveFavSwitcherScan =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableFavSwitcherScan) : EnableFavSwitcherScan;
+
+        public static bool EffectiveMetaHistory =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMetaHistory) : EnableMetaHistory;
+
+        public static bool EffectiveEnemiesFinderFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableEnemiesFinderFast) : EnableEnemiesFinderFast;
 
         public static void LoadFrom(ModConfig config)
         {
@@ -136,6 +162,20 @@ namespace SmoothWorldBox.Core
 
             EnableQsFavoriteItems = ReadBool(config, "RenderingPrep", "swb_enable_qs_favorite_items", EnableQsFavoriteItems);
             MinParallelFavoriteItems = ClampInt(ReadInt(config, "RenderingPrep", "swb_min_parallel_favorite_items", MinParallelFavoriteItems), 128, 8192);
+
+            EnableActorsFillVisible = ReadBool(config, "WorldTick", "swb_enable_actors_fill_visible", EnableActorsFillVisible);
+            MinParallelVisibleActors = ClampInt(ReadInt(config, "WorldTick", "swb_min_parallel_visible_actors", MinParallelVisibleActors), 256, 8192);
+
+            EnableFavSwitcherScan = ReadBool(config, "WorldTick", "swb_enable_fav_switcher_scan", EnableFavSwitcherScan);
+            MinParallelFavScan = ClampInt(ReadInt(config, "WorldTick", "swb_min_parallel_fav_scan", MinParallelFavScan), 256, 8192);
+
+            EnableMetaHistory = ReadBool(config, "WorldTick", "swb_enable_meta_history", EnableMetaHistory);
+            MinParallelHistoryUnits = ClampInt(ReadInt(config, "WorldTick", "swb_min_parallel_history_units", MinParallelHistoryUnits), 256, 8192);
+
+            EnableEnemiesFinderFast = ReadBool(config, "WorldTick", "swb_enable_enemies_finder_fast", EnableEnemiesFinderFast);
+
+            EnableAdaptiveFps = ReadBool(config, "FramePacing", "swb_enable_adaptive_fps", EnableAdaptiveFps);
+            AdaptiveFpsTarget = ClampInt(ReadInt(config, "FramePacing", "swb_adaptive_fps_target", AdaptiveFpsTarget), 60, 240);
         }
 
         public static void OnUseChineseUiChanged(bool value) => UseChineseUI = value;
@@ -165,6 +205,15 @@ namespace SmoothWorldBox.Core
         public static void OnMinParallelFamiliesChanged(int value) => MinParallelFamilies = ClampInt(value, 64, 4096);
         public static void OnQsFavoriteItemsChanged(bool value) => EnableQsFavoriteItems = value;
         public static void OnMinParallelFavoriteItemsChanged(int value) => MinParallelFavoriteItems = ClampInt(value, 128, 8192);
+        public static void OnActorsFillVisibleChanged(bool value) => EnableActorsFillVisible = value;
+        public static void OnMinParallelVisibleActorsChanged(int value) => MinParallelVisibleActors = ClampInt(value, 256, 8192);
+        public static void OnFavSwitcherScanChanged(bool value) => EnableFavSwitcherScan = value;
+        public static void OnMinParallelFavScanChanged(int value) => MinParallelFavScan = ClampInt(value, 256, 8192);
+        public static void OnMetaHistoryChanged(bool value) => EnableMetaHistory = value;
+        public static void OnMinParallelHistoryUnitsChanged(int value) => MinParallelHistoryUnits = ClampInt(value, 256, 8192);
+        public static void OnEnemiesFinderFastChanged(bool value) => EnableEnemiesFinderFast = value;
+        public static void OnAdaptiveFpsChanged(bool value) => EnableAdaptiveFps = value;
+        public static void OnAdaptiveFpsTargetChanged(int value) => AdaptiveFpsTarget = ClampInt(value, 60, 240);
 
         public static int ClampInt(int value, int min, int max)
         {

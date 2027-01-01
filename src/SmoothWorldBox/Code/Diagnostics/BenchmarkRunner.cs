@@ -42,6 +42,11 @@ namespace SmoothWorldBox.Diagnostics
         public double AvgQuantumSpritesMs;
         public double AvgQsFamilyIconsMs;
         public double AvgQsFavoriteItemsMs;
+        public double AvgActorsFillVisibleMs;
+        public double AvgCheckAnythingChangedMs;
+        public double AvgUpdateMetaHistoryMs;
+        public double AvgBldUpdateComponentsMs;
+        public double AvgB3FindEnemyMs;
         public double AvgActorsCount;
         public double AvgBuildingsCount;
         public double UsPerActorPerTick;
@@ -73,6 +78,11 @@ namespace SmoothWorldBox.Diagnostics
         private static double _sumQuantumSpritesMs;
         private static double _sumQsFamilyIconsMs;
         private static double _sumQsFavoriteItemsMs;
+        private static double _sumActorsFillVisibleMs;
+        private static double _sumCheckAnythingChangedMs;
+        private static double _sumUpdateMetaHistoryMs;
+        private static double _sumBldUpdateComponentsMs;
+        private static double _sumB3FindEnemyMs;
         private static double _sumActorsCount;
         private static double _sumBuildingsCount;
         private static int _metricSamples;
@@ -197,6 +207,11 @@ namespace SmoothWorldBox.Diagnostics
                 _sumQuantumSpritesMs += PerfCollector.GetBenchLatestMs("quantum_sprites", "game_total");
                 _sumQsFamilyIconsMs += PerfCollector.GetBenchLatestMs("family_species_icons", "quantum_sprites");
                 _sumQsFavoriteItemsMs += PerfCollector.GetBenchLatestMs("favorites_items", "quantum_sprites");
+                _sumActorsFillVisibleMs += PerfCollector.GetBenchLatestMs("actors_fill_visible", "game_total");
+                _sumCheckAnythingChangedMs += PerfCollector.GetBenchLatestMs("check_anything_changed", "game_total");
+                _sumUpdateMetaHistoryMs += PerfCollector.GetBenchLatestMs("update_meta_history", "game_total");
+                _sumBldUpdateComponentsMs += PerfCollector.GetBenchLatestMs("update_components", "buildings");
+                _sumB3FindEnemyMs += PerfCollector.GetBenchLatestMs("b3_findEnemyTarget", "actors");
                 _sumActorsCount += PerfCollector.GetActorCount();
                 _sumBuildingsCount += PerfCollector.GetBuildingCount();
                 _metricSamples++;
@@ -309,6 +324,11 @@ namespace SmoothWorldBox.Diagnostics
                 res.AvgQuantumSpritesMs = _sumQuantumSpritesMs / _metricSamples;
                 res.AvgQsFamilyIconsMs = _sumQsFamilyIconsMs / _metricSamples;
                 res.AvgQsFavoriteItemsMs = _sumQsFavoriteItemsMs / _metricSamples;
+                res.AvgActorsFillVisibleMs = _sumActorsFillVisibleMs / _metricSamples;
+                res.AvgCheckAnythingChangedMs = _sumCheckAnythingChangedMs / _metricSamples;
+                res.AvgUpdateMetaHistoryMs = _sumUpdateMetaHistoryMs / _metricSamples;
+                res.AvgBldUpdateComponentsMs = _sumBldUpdateComponentsMs / _metricSamples;
+                res.AvgB3FindEnemyMs = _sumB3FindEnemyMs / _metricSamples;
                 res.AvgActorsCount = _sumActorsCount / _metricSamples;
                 res.AvgBuildingsCount = _sumBuildingsCount / _metricSamples;
                 res.UsPerActorPerTick = res.AvgActorsCount > 0.5
@@ -345,6 +365,11 @@ namespace SmoothWorldBox.Diagnostics
             double baseQs = (ResultA1.AvgQuantumSpritesMs + ResultA2.AvgQuantumSpritesMs) * 0.5;
             double baseQsFam = (ResultA1.AvgQsFamilyIconsMs + ResultA2.AvgQsFamilyIconsMs) * 0.5;
             double baseQsFav = (ResultA1.AvgQsFavoriteItemsMs + ResultA2.AvgQsFavoriteItemsMs) * 0.5;
+            double baseFv = (ResultA1.AvgActorsFillVisibleMs + ResultA2.AvgActorsFillVisibleMs) * 0.5;
+            double baseCac = (ResultA1.AvgCheckAnythingChangedMs + ResultA2.AvgCheckAnythingChangedMs) * 0.5;
+            double baseHist = (ResultA1.AvgUpdateMetaHistoryMs + ResultA2.AvgUpdateMetaHistoryMs) * 0.5;
+            double baseBComp = (ResultA1.AvgBldUpdateComponentsMs + ResultA2.AvgBldUpdateComponentsMs) * 0.5;
+            double baseB3 = (ResultA1.AvgB3FindEnemyMs + ResultA2.AvgB3FindEnemyMs) * 0.5;
 
             double frameDelta = baseFrame > 0.0001 ? ((ResultB.AvgFrameMs - baseFrame) / baseFrame) * 100.0 : 0.0;
             double actorsDelta = baseActors > 0.0001 ? ((ResultB.AvgActorsMs - baseActors) / baseActors) * 100.0 : 0.0;
@@ -365,6 +390,11 @@ namespace SmoothWorldBox.Diagnostics
             double qsDelta = baseQs > 0.0001 ? ((ResultB.AvgQuantumSpritesMs - baseQs) / baseQs) * 100.0 : 0.0;
             double qsFamDelta = baseQsFam > 0.0001 ? ((ResultB.AvgQsFamilyIconsMs - baseQsFam) / baseQsFam) * 100.0 : 0.0;
             double qsFavDelta = baseQsFav > 0.0001 ? ((ResultB.AvgQsFavoriteItemsMs - baseQsFav) / baseQsFav) * 100.0 : 0.0;
+            double fvDelta = baseFv > 0.0001 ? ((ResultB.AvgActorsFillVisibleMs - baseFv) / baseFv) * 100.0 : 0.0;
+            double cacDelta = baseCac > 0.0001 ? ((ResultB.AvgCheckAnythingChangedMs - baseCac) / baseCac) * 100.0 : 0.0;
+            double histDelta = baseHist > 0.0001 ? ((ResultB.AvgUpdateMetaHistoryMs - baseHist) / baseHist) * 100.0 : 0.0;
+            double bCompDelta = baseBComp > 0.0001 ? ((ResultB.AvgBldUpdateComponentsMs - baseBComp) / baseBComp) * 100.0 : 0.0;
+            double b3Delta = baseB3 > 0.0001 ? ((ResultB.AvgB3FindEnemyMs - baseB3) / baseB3) * 100.0 : 0.0;
 
             double minPop = Math.Min(ResultA1.AvgActorsCount, Math.Min(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             double maxPop = Math.Max(ResultA1.AvgActorsCount, Math.Max(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
@@ -378,6 +408,8 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"Delta MetaChain: total={metaTotalDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMetaChainMs - baseMetaTotal:+0.000;-0.000;0.000}ms) | obj={metaObjDelta:+0.0;-0.0;0.0}%, units={metaUnitsDelta:+0.0;-0.0;0.0}%, houses={metaHousesDelta:+0.0;-0.0;0.0}%, prep={metaPrepDelta:+0.0;-0.0;0.0}%");
             sb.AppendLine($"Delta SimZones: total={simZonesDelta:+0.0;-0.0;0.0}% ({ResultB.AvgSimZonesMs - baseSimZones:+0.000;-0.000;0.000}ms/f) | units={simUnitsDelta:+0.0;-0.0;0.0}%, bld={simBldDelta:+0.0;-0.0;0.0}%, tiles={simTilesDelta:+0.0;-0.0;0.0}%, chunks={simChunksDelta:+0.0;-0.0;0.0}%, isl={simIslandsDelta:+0.0;-0.0;0.0}%");
             sb.AppendLine($"Delta RenderPrep: minimap={redrawDelta:+0.0;-0.0;0.0}% ({ResultB.AvgRedrawMiniMapMs - baseRedraw:+0.000;-0.000;0.000}ms/f), layers={layersDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMapLayersDrawMs - baseLayers:+0.000;-0.000;0.000}ms/f), qs={qsDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQuantumSpritesMs - baseQs:+0.000;-0.000;0.000}ms/f) | fam={qsFamDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQsFamilyIconsMs - baseQsFam:+0.000;-0.000;0.000}ms/f), fav={qsFavDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQsFavoriteItemsMs - baseQsFav:+0.000;-0.000;0.000}ms/f)");
+            sb.AppendLine($"WorldTick [A1/B/A2]: fv={ResultA1.AvgActorsFillVisibleMs:F3}/{ResultB.AvgActorsFillVisibleMs:F3}/{ResultA2.AvgActorsFillVisibleMs:F3}, cac={ResultA1.AvgCheckAnythingChangedMs:F3}/{ResultB.AvgCheckAnythingChangedMs:F3}/{ResultA2.AvgCheckAnythingChangedMs:F3}, hist={ResultA1.AvgUpdateMetaHistoryMs:F3}/{ResultB.AvgUpdateMetaHistoryMs:F3}/{ResultA2.AvgUpdateMetaHistoryMs:F3}, bComp={ResultA1.AvgBldUpdateComponentsMs:F3}/{ResultB.AvgBldUpdateComponentsMs:F3}/{ResultA2.AvgBldUpdateComponentsMs:F3}, b3={ResultA1.AvgB3FindEnemyMs:F3}/{ResultB.AvgB3FindEnemyMs:F3}/{ResultA2.AvgB3FindEnemyMs:F3}");
+            sb.AppendLine($"Delta WorldTick: fv={fvDelta:+0.0;-0.0;0.0}% ({ResultB.AvgActorsFillVisibleMs - baseFv:+0.000;-0.000;0.000}ms/f), cac={cacDelta:+0.0;-0.0;0.0}% ({ResultB.AvgCheckAnythingChangedMs - baseCac:+0.000;-0.000;0.000}ms/f), hist={histDelta:+0.0;-0.0;0.0}% ({ResultB.AvgUpdateMetaHistoryMs - baseHist:+0.000;-0.000;0.000}ms/f), bComp={bCompDelta:+0.0;-0.0;0.0}% ({ResultB.AvgBldUpdateComponentsMs - baseBComp:+0.000;-0.000;0.000}ms/f), b3={b3Delta:+0.0;-0.0;0.0}% ({ResultB.AvgB3FindEnemyMs - baseB3:+0.000;-0.000;0.000}ms/f)");
             if (popDriftWarn)
             {
                 sb.AppendLine("WARNING: Population drifted >10% across phases; rely primarily on normalized us/actor metric.");
@@ -429,6 +461,11 @@ namespace SmoothWorldBox.Diagnostics
             _sumQuantumSpritesMs = 0.0;
             _sumQsFamilyIconsMs = 0.0;
             _sumQsFavoriteItemsMs = 0.0;
+            _sumActorsFillVisibleMs = 0.0;
+            _sumCheckAnythingChangedMs = 0.0;
+            _sumUpdateMetaHistoryMs = 0.0;
+            _sumBldUpdateComponentsMs = 0.0;
+            _sumB3FindEnemyMs = 0.0;
             _sumActorsCount = 0.0;
             _sumBuildingsCount = 0.0;
             _metricSamples = 0;

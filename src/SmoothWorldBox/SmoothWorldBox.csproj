@@ -67,6 +67,10 @@
       <HintPath>../../game_refs/NML/Assembly-CSharp-Publicized.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="db.tables">
+      <HintPath>../../game_refs/Managed/db.tables.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="NeoModLoader">
       <HintPath>../../game_refs/NML/NeoModLoader.dll</HintPath>
       <Private>false</Private>

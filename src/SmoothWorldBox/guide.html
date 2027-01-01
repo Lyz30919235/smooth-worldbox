@@ -247,8 +247,8 @@
       <div class="header-row">
         <div>
           <h1>
-            <span class="zh">SmoothWorldBox v0.4 — 使用说明与全开关注释</span>
-            <span class="en">SmoothWorldBox v0.4 — User Guide &amp; Config Reference</span>
+            <span class="zh">SmoothWorldBox v0.5 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.5 — User Guide &amp; Config Reference</span>
           </h1>
           <p class="subtitle">
             <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
@@ -266,6 +266,8 @@
         <a href="#group-pilots"><span class="zh">2. 核心与元对象调优</span><span class="en">2. Core &amp; Meta Pilots</span></a>
         <a href="#group-simzones"><span class="zh">3. 空间索引 (SimZones)</span><span class="en">3. SimZones</span></a>
         <a href="#group-renderprep"><span class="zh">4. 渲染准备层 (RenderingPrep)</span><span class="en">4. RenderingPrep (v0.4)</span></a>
+        <a href="#group-worldtick"><span class="zh">5. 世界循环无损加速 (WorldTick)</span><span class="en">5. WorldTick (v0.5)</span></a>
+        <a href="#group-framepacing"><span class="zh">6. 自适应帧率控制 (可选)</span><span class="en">6. FramePacing (Opt-In)</span></a>
         <a href="#compat"><span class="zh">冲突降级与状态徽章</span><span class="en">Conflict Guard &amp; Badges</span></a>
         <a href="#presets"><span class="zh">场景推荐预设</span><span class="en">Recommended Presets</span></a>
       </nav>
@@ -713,6 +715,142 @@
       </div>
     </section>
 
+    <section id="group-worldtick">
+      <h2><span class="zh">5. 分组：WorldTick（世界循环无损加速 · v0.5）</span><span class="en">5. Group: WorldTick (Lossless World Tick · v0.5)</span></h2>
+      <div class="option-grid">
+        <div class="option-card" data-search="swb_enable_actors_fill_visible visible actors parallel 可见 单位 列表 并行">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">可见单位列表并行构建</span><span class="en">Parallel Visible Actors List Build</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_actors_fill_visible</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">两阶段无锁并行加速 <code>ActorManager.fillVisibleObjects</code>（8 类可见单位列表），严格保持原版顺序，6 号存档实测 <code>-31.5% ~ -36.1%</code>。</span>
+            <span class="en">Two-pass lock-free parallelization of <code>ActorManager.fillVisibleObjects</code> with exact vanilla ordering.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_visible_actors visible threshold 可见 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">可见列表并行最小人口阈值</span><span class="en">Min Parallel Visible Actors</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_visible_actors</span>
+              <span class="badge slider"><span class="zh">默认：1024 (256–8192)</span><span class="en">Default: 1024 (256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界总人口达到此值后才并行构建可见单位列表，小人口自动回退原版串行。</span>
+            <span class="en">Minimum actor count before parallelizing visible actor list construction.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_fav_switcher_scan favorite switcher check_anything_changed 收藏 图标 早停 扫描">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">收藏按钮图标并行早停扫描</span><span class="en">Parallel Favorite Switcher Scan</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_fav_switcher_scan</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">加速 <code>check_anything_changed</code> 中的收藏物品与收藏单位全表扫描（零侵入不 Hook <code>switchFavorite</code>），6 号存档实测 <code>-41.2% ~ -48.4%</code>。</span>
+            <span class="en">Accelerates <code>FavoriteItem/UnitSpriteSwitcher.hasAny()</code> full-table scans without hooking <code>switchFavorite</code>.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_fav_scan favorite scan threshold 收藏 扫描 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">收藏扫描并行最小数量</span><span class="en">Min Parallel Favorite Scan Count</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_fav_scan</span>
+              <span class="badge slider"><span class="zh">默认：1024 (256–8192)</span><span class="en">Default: 1024 (256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">物品或单位总数达到此值后才启用多线程早停扫描（单位先串行探测前 256 项）。</span>
+            <span class="en">Minimum item or actor count before parallelizing favorite icon existence scans.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_meta_history history december war city kingdom 历史 年度 并行 采集">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">年度元对象历史单遍并行采集</span><span class="en">Single-Pass Parallel Meta History</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_meta_history</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">消除每年 12 月 <code>War/City/Kingdom/Religion/Alliance</code> 等多遍重复遍历单位表导致的年度大卡顿，严格保持 1,424 行全部字段 <code>diff=0</code> 等价（冻结快照 <code>81.84 → 19.70 ms</code>，稳态 <code>6.17 ms</code>）。</span>
+            <span class="en">Eliminates redundant multi-pass unit traversals during yearly December history collection with exact field-for-field parity.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_history_units history threshold 历史 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">历史采集优化最小人口阈值</span><span class="en">Min Parallel History Units</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_history_units</span>
+              <span class="badge slider"><span class="zh">默认：1024 (256–8192)</span><span class="en">Default: 1024 (256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">世界人口达到此值后才启用单遍并行年度历史采集，小人口自动回退原版。</span>
+            <span class="en">Minimum actor count before using single-pass parallel yearly history collection.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_enemies_finder_fast enemies finder b3 cache 索敌 缓存 快速">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">索敌空间缓存快速路径</span><span class="en">EnemiesFinder Fast Cache Path</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_enemies_finder_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">不动战斗 AI 本体，仅用扁平 <code>chunk.id</code> 槽位、按帧王国敌对缓存与零装箱循环加速 <code>EnemiesFinder</code>，行为 100% 等价，6 号存档实测 <code>b3_findEnemyTarget -16.4% ~ -21.8%</code>。</span>
+            <span class="en">Accelerates <code>EnemiesFinder</code> with flat chunk-id slots, per-frame kingdom enemy cache, and zero-boxing loops without touching combat AI.</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="group-framepacing">
+      <h2><span class="zh">6. 分组：FramePacing（自适应帧率控制 · 可选默认关闭）</span><span class="en">6. Group: FramePacing (Adaptive Frame Pacing · Default OFF)</span></h2>
+      <div class="option-grid">
+        <div class="option-card" data-search="swb_enable_adaptive_fps fps 120 unlock 自适应 帧率 解锁">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">自适应帧率解锁（默认关闭）</span><span class="en">Adaptive Frame Rate Unlock (Default Off)</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_adaptive_fps</span>
+              <span class="badge off"><span class="zh">默认：关闭</span><span class="en">Default: OFF</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">轻负载自动放开至目标高刷，大人口重负载平滑退回 60 限帧防 CPU 争抢；若检测到 <code>OneHundredTwentyFPS_NML</code> 等外部帧率 Mod 或 <code>PlayerConfig.setVsync</code> 补丁会自动降级为 <code>DegradedByConflict</code>。</span>
+            <span class="en">Unlocks FPS under light load and smoothly falls back to 60 FPS under heavy load. Auto-degrades if external FPS mods are detected.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_adaptive_fps_target fps target 120 240 目标 高刷 帧率">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">自适应目标高刷上限</span><span class="en">Adaptive Target High FPS</span></div>
+            <div class="badges">
+              <span class="badge id">swb_adaptive_fps_target</span>
+              <span class="badge slider"><span class="zh">默认：120 (60–240)</span><span class="en">Default: 120 (60–240)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">轻负载时放开的目标最高帧率（仅当 <code>swb_enable_adaptive_fps</code> 开启且无外部 VSync/帧率锁时生效）。</span>
+            <span class="en">Target maximum frame rate under light load (60–240).</span>
+          </p>
+        </div>
+      </div>
+    </section>
+
     <div id="emptyFilterMsg" class="empty-filter-msg hidden-by-filter">
       <span class="zh">未找到匹配的配置项，请尝试清空或更换搜索关键词（例如 <code>sim_zones</code>、<code>parallel</code>、<code>cache</code>）。</span>
       <span class="en">No matching config options found. Try clearing or changing your search keyword (e.g. <code>sim_zones</code>, <code>parallel</code>, <code>cache</code>).</span>
@@ -779,8 +917,8 @@
     </section>
 
     <footer>
-      <span class="zh">SmoothWorldBox v0.4 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
-      <span class="en">SmoothWorldBox v0.4 · MIT License · Offline local documentation bundled with the mod</span>
+      <span class="zh">SmoothWorldBox v0.5 · MIT 开源协议 · 本页面为随模组打包的离线本地文档</span>
+      <span class="en">SmoothWorldBox v0.5 · MIT License · Offline local documentation bundled with the mod</span>
     </footer>
   </main>
 

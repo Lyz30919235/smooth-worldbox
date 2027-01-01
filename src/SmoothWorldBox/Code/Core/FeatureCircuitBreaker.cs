@@ -39,6 +39,11 @@ namespace SmoothWorldBox.Core
         public const string KeyMapUnitLayer = "map_unit_layer";
         public const string KeyQsFamilyIcons = "qs_family_icons";
         public const string KeyQsFavoriteItems = "qs_favorite_items";
+        public const string KeyActorsFillVisible = "actors_fill_visible";
+        public const string KeyFavSwitcherScan = "fav_switcher_scan";
+        public const string KeyMetaHistory = "meta_history_collect";
+        public const string KeyEnemiesFinderFast = "enemies_finder_fast";
+        public const string KeyAdaptiveFps = "adaptive_fps_unlock";
 
         private static readonly object SyncLock = new object();
         private static readonly Dictionary<string, FeatureRecord> Records = new Dictionary<string, FeatureRecord>();

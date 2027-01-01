@@ -50,8 +50,8 @@ git push origin main   # 仅在已配置 origin 远端后执行
 ## 流程 3：定向反编译原版并行管线与编译模组
 
 - **工具安装与定向反编译状态**：**已执行并验证（`2026-12-31`）** — 用户态安装 `.NET 8.0.428` 与 `ilspycmd 9.0.0.7889`（适配 .NET 8），已将原版并行管线与元对象脏检查链（`MapBox`、`CityManager`、`WildKingdomsManager`、`KingdomManager`、`ActorManager`、`BuildingManager`、`City`、`Kingdom`、`Building`、`TileZone`、`Actor`、`EnemiesFinder` 等）定向反编译至 `<SCRATCH_DIR>`（仓库外临时目录），审计结论见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md)。
-- **模组离线编译与打包状态**：**已执行并验证（`2027-01-01`，v0.4）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包结构（含离线说明页 `guide.html`）核验通过。
-- **实机部署与游戏内加载状态**：**已执行 v0.4 实机加载、比特级等价核验、大小人口多轮压测与 4/4 单子路径合成冲突探针验证（`2027-01-01`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，全部 12 个默认启用模块（共 16 处补丁）均正常挂载，`Player.log` 零 SmoothWorldBox 异常、零熔断；4 组 v0.4 合成冲突探针实测验证单子路径精准降级为 `DegradedByConflict (patches=0)`。
+- **模组离线编译与打包状态**：**已执行并验证（`2027-01-01`，v0.5）** — `dotnet build src/SmoothWorldBox/SmoothWorldBox.csproj -c Release` **0 Warning(s), 0 Error(s)**；`scripts/package_mod.sh` 打包结构（含离线说明页 `guide.html`）核验通过。
+- **实机部署与游戏内加载状态**：**已执行 v0.5 实机加载、`diff=0` 等价核验、大小人口多轮压测、4+1 冲突探针与 `120FPS` 共存验证（`2027-01-01`）** — 已部署至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`，全部 16 个默认启用模块（共 23 处补丁）均正常挂载，`Player.log` 零 SmoothWorldBox 异常、零熔断；4+1 组 v0.5 冲突探针实测验证单子路径精准降级为 `DegradedByConflict (patches=0)`。
 
 ```bash
 export DOTNET_ROOT="$HOME/.dotnet"
@@ -69,11 +69,11 @@ bash scripts/package_mod.sh "<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox"
 
 ## 流程 4：只读自动 A/B/A 基准测试（`autorun_benchmark.json`）
 
-- **状态**：**已执行并验证（`2027-01-01`，v0.4 共 6 组 13 轮主压测 + 4 组冲突探针）** — 在 6 号大人口存档（`Plemonora`，`7,115–7,681` 人口，`x5`）完成 4 条 `RenderingPrep` 子路径隔离（各 2 轮）与全默认叠加（3 轮），并在 14 号小人口存档（`<500` 人口，`x5`）完成 2 轮防负优化回归，全程禁用自动存档（SaveGuard），未修改原存档。
-- **触发方式**：在 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/` 投放一次性 `autorun_benchmark.json` 后启动游戏（模组启动时自动将其重命名为 `autorun_benchmark.last.json` 解除武装，不影响后续正常游玩；支持 `rounds` 及全部 13 个模块的独立布尔覆盖开关）：
+- **状态**：**已执行并验证（`2027-01-01`，v0.5 全量压测 + 4+1 冲突探针）** — 在 6 号大人口存档（`Plemonora`，`7,091–7,684` 人口，`x5`）完成 5 条候选子路径单路隔离（各 2 轮，诚实淘汰 `buildings_components`）与全默认 16 模块叠加（3 轮，60 帧默认口径）及 1 轮含 `120FPS` 共存验证，并在 14 号小人口存档（`<500` 人口，`x5`）完成 2 轮防负优化回归，全程禁用自动存档（SaveGuard），未修改原存档。
+- **触发方式**：在 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox/` 投放一次性 `autorun_benchmark.json` 后启动游戏（模组启动时自动将其重命名为 `autorun_benchmark.last.json` 解除武装，不影响后续正常游玩；支持 `rounds` 及全部 18 个模块的独立布尔覆盖开关）：
 
 ```json
-{"label":"v04_combined","slot":6,"speed":5,"rounds":3,"warmupSeconds":1.5,"measureSeconds":8.0,"enableAdaptiveParallel":true,"enableChunkBatches":false,"enableRegionPathCache":true,"enableMetaDirtyBuildings":true,"enableMetaUnitsAndHouses":true,"enableSimZonesBuildings":true,"enableSimZonesUnits":true,"enableSimZonesClear":true,"enableSimZonesIslands":true,"enableMapEdgesRedraw":true,"enableMapUnitLayer":true,"enableQsFamilyIcons":true,"enableQsFavoriteItems":true,"quitAfter":true,"outputFileName":"last_benchmark_report.txt"}
+{"label":"v05_combined","slot":6,"speed":5,"rounds":3,"warmupSeconds":1.5,"measureSeconds":8.0,"enableAdaptiveParallel":true,"enableChunkBatches":false,"enableRegionPathCache":true,"enableMetaDirtyBuildings":true,"enableMetaUnitsAndHouses":true,"enableSimZonesBuildings":true,"enableSimZonesUnits":true,"enableSimZonesClear":true,"enableSimZonesIslands":true,"enableMapEdgesRedraw":true,"enableMapUnitLayer":true,"enableQsFamilyIcons":true,"enableQsFavoriteItems":true,"enableActorsFillVisible":true,"enableFavSwitcherScan":true,"enableMetaHistory":true,"enableEnemiesFinderFast":true,"enableAdaptiveFps":false,"quitAfter":true,"outputFileName":"last_benchmark_report.txt"}
 ```
 
-- **验证指标与实测基线**：详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#9-v04-渲染准备层全量白箱画像等价性与多轮实测零玩法冲突) 与 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#4-价值验证方案)。
+- **验证指标与实测基线**：详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#10-v05-世界循环无损深挖与诚实淘汰实证worldtick--framepacing) 与 [../research/IDEA_AND_INNOVATION.md](../research/IDEA_AND_INNOVATION.md#4-价值验证方案)。

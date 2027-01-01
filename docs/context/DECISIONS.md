@@ -72,8 +72,17 @@
   2. 严格保留所有 Unity 纹理上传、精灵绘制、`Family.getActorAsset()` 懒缓存及 `MetaObject.getColor()` 懒初始化在主线程执行；4 条子路径在单路隔离与 3 轮全默认叠加压测中均取得稳定显著正收益，全部留存。
 - **影响范围**：SmoothWorldBox v0.4 模块架构、`default_config.json`、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
 
+### `DEC-011`：SmoothWorldBox v0.5 世界循环无损深挖（4 留存 + 1 可选帧率 + 诚实淘汰 `buildings_components`）
+- **日期**：`2027-01-01`
+- **来源**：全自动 `/goal` 阶段基于 v0.4 开启态白箱探针实证、定向反编译与多轮 A/B/A 压测（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#10-v05-世界循环无损深挖与诚实淘汰实证worldtick--framepacing)）
+- **决定**：
+  1. **留存 4 条 100% 严格等价低冲突核心子路径**：`actors_fill_visible`、`fav_switcher_scan`、`meta_history_collect`（严格规避 `Actor.hasHouse()->checkHomeBuilding()` 副作用并对齐 `Alliance.countFamilies()` 口径）、`enemies_finder_fast`（不动战斗 AI 本体，仅扁平槽位 + 王国敌对缓存 + 零装箱循环）。
+  2. **诚实淘汰 `buildings_components`**：虽然 Phase 0 探针误放大了 `Wheat` 开销，但单路隔离两轮实测 `update_components` 为 `+10.2% / +16.0%` 负优化（原版实际仅 `0.54–0.68 ms/f`，跨批并行同步开销大于收益），彻底移除源码、配置与翻译。
+  3. **新增默认关闭可选 `adaptive_fps_unlock`**：轻载放开目标高刷、重载平滑退回 60；自动检测 `OneHundredTwentyFPS_NML` 等外部帧率 Mod 与 `PlayerConfig.setVsync` 补丁并降级为 `DegradedByConflict`。
+- **影响范围**：SmoothWorldBox v0.5 模块架构、`default_config.json`（36 项配置）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）
 
-- **v0.5 方向候选**：待用户确认是否继续探索主线程预热 + 线程局部只读索敌的 `b3_findEnemyTarget`（`~1.62 ms/f`），或进一步做真实多第三方 0.51.x 玩法 Mod 组合的长时联调与 `>15,000` 超大人口回归。
+- **后续演进候选**：扩展真实多第三方 `0.51.x` 玩法 Mod 整合包长时联调与 `>15,000` 超大人口档位验证，并待玩家在游戏内配置面板手动点击确认离线 `guide.html` 浏览器唤起体验。

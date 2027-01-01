@@ -318,3 +318,58 @@
    - 探针打 `Family.getActorAsset`（Postfix）→ 仅 `qs_family_icons: DegradedByConflict (patches=0)`，其余 11 个默认模块 `Active`；
    - 探针打 `Item.getActor`（Postfix）→ 仅 `qs_favorite_items: DegradedByConflict (patches=0)`，其余 11 个默认模块 `Active`。
    - 全部 12 个默认启用模块正常态共 16 处补丁、`trips=0`，`Player.log` 零 SmoothWorldBox 异常/警告。
+
+---
+
+## 10. v0.5 世界循环无损深挖与诚实淘汰实证（`WorldTick` + `FramePacing`）
+
+> 核验日期：`2027-01-01`；核验对象：在全部 v0.4 默认模块开启态下进行一次性白箱探针细拆与定向反编译（`MapBox`、`ActorManager`、`SpriteSwitcher`、`FavoriteItemSpriteSwitcher`、`FavoriteUnitSpriteSwitcher`、`MetaObject<T>`、`City`、`Kingdom`、`Alliance`、`War`、`Wheat`、`Poop`、`EnemiesFinder`、`EnemyFinderContainer`、`EnemyFinderData`、`PlayerConfig`、`OneHundredTwentyFPS_NML` 等），并在 6 号大人口存档与 14 号小人口存档执行等价探针、单路隔离、多轮叠加与合成冲突探针。
+
+### 10.1 白箱探针实证与 `buildings_components` 诚实淘汰
+
+在 6 号存档（`7,523` 人口 / `24,284` 建筑 / `8,587` 物品 / `1,143` 家族，`x5`，60 帧默认口径，400 帧稳态）上取得以下细拆数据：
+1. **`update_meta_history`（单次爆发 `96.913 ms`，均摊 `0.242 ms/f`）**：最大头为 `WarManager`（`32.729 ms`，20 场战争占 `33.8%`），其次 `CityManager`（`10.307 ms`）、`world_object`（`8.624 ms`）、`KingdomManager`（`8.314 ms`）、`ReligionManager`（`8.312 ms`）、`AllianceManager`（`6.779 ms`）、`SubspeciesManager`（`3.984 ms`）、`CultureManager`（`3.360 ms`）、`FamilyManager`（`2.168 ms`）、`LanguageManager`（`2.032 ms`）、`ClanManager`（`0.808 ms`）。
+2. **`check_anything_changed`（`0.537 ms/f`，391/400 帧触发）**：`SpriteSwitcher.checkAllStates()` 占 `99.8%`，其中 **`FavoriteItemSpriteSwitcher.hasAny()` 独占 `0.4364 ms/f`（`80%`，`trueCnt=0`）**。
+3. **`actors_fill_visible`（`0.638–0.699 ms/f`）**：即使 `vis=0.0`，原版仍每帧串行遍历 `7,623.9` 个 Actor。
+4. **`EnemiesFinder.findEnemiesFrom`（`0.959 ms/f`，188.2 次/帧，占 `b3_findEnemyTarget` 的 `74.4%`）**：`hitRate=28.8%`、`99.8%` 为默认 `pChunkRange`；`findInChunk` 占 `77.8%`，`addEnemyList`（装箱 `AddRange`）占 `12.6%`。
+5. **`buildings.update_components`（实证淘汰）**：探针因对 121 万次组件调用插桩计时将其放大为 `2.274 ms/f`（其中 `Wheat` 占 `95.4%`），但实现跨批纯计时并行后在 6 号存档执行 2 轮无插桩单路隔离 A/B/A 压测，显示原版实际仅 **`0.54–0.68 ms/f`**，而并行版本 `update_components` 为 **`+10.2% / +16.0%`（`+0.067 / +0.087 ms/f` 负优化）**；因此按诚实淘汰原则彻底移除 `buildings_components`。
+
+### 10.2 定向反编译避坑与严格等价探针
+
+- **`Actor.hasHouse()` 隐蔽非只读副作用（已登记 `RISK-013`）**：`Actor.hasHouse()` → `getHomeBuilding()` → `checkHomeBuilding()` 会在房屋失效时原地调用 `clearHomeBuilding()` 与 `changeHappiness("just_lost_house")`。`MetaHistoryCollectPilot` 并行前在主线程统一清理失效房屋，工作线程仅只读校验 `_home_building`。
+- **原版 `Alliance.countFamilies()` 口径差异**：反编译与等价探针证实原版 `Alliance.countFamilies()` 直接对各成员王国 `kingdom.getFamilies()` 求和，未做跨王国去重；`MetaHistoryCollectPilot` 严格对齐原版求和口径，实现全 1,424 行逐字段 `diff=0`。
+- **冻结快照严格等价探针（6 号存档，`7,848` 人口 / `24,233` 建筑 / `8,772` 物品 / `1,142` 家族）**：
+  - `TEST_ACTORS_FILL_VISIBLE`：`parDelta=1, diff=0, lastMs=0.216ms`；
+  - `TEST_FAV_SWITCHER`：`itemParDelta=1, vItem0=False/pItem0=False, vItem1=True/pItem1=True, vUnit0=True/pUnit0=True, diff=0`；
+  - `TEST_META_HISTORY`：`parDelta=1, rows=1424/1424, vanillaMs=81.841ms, pilotMs=19.698ms (4.15x), homeFixes=0, diff=0`；
+  - `TEST_ENEMIES_FINDER`（`pRange=0` 与 `force_look_all_chunks=true` 确定性状态）：`tested=808, cacheHitOk=768, diff=0`。
+
+### 10.3 单路隔离、全默认 16 模块 3 轮叠加、小人口回归与冲突探针
+
+1. **6 号大人口存档单子路径隔离（`x5`，各 2 轮，60 帧默认口径，其余全关）**：
+   - `enemies_finder_fast`：`b3_findEnemyTarget` **`-19.3% / -20.5%`**（`-0.250 / -0.277 ms/f`）→ **留存**；
+   - `fav_switcher_scan`：`check_anything_changed` **`-38.4% / -39.8%`**（`-0.176 / -0.182 ms/f`）→ **留存**；
+   - `actors_fill_visible`：`actors_fill_visible` **`-13.5% / -19.8%`**（`-0.082 / -0.114 ms/f`）→ **留存**；
+   - `meta_history_collect`：`update_meta_history` **`-53.5% / -56.8%`**（稳态 `last=6.168ms`, `homeFixes=0`）→ **留存**；
+   - `buildings_components`：`update_components` **`+10.2% / +16.0%`**（`+0.067 / +0.087 ms/f`）→ **淘汰移除**。
+
+2. **纯净 v0.5 全默认 16 模块叠加（6 号存档，3 轮，`1.5s` 预热 + `8.0s` 采样，`7,091–7,642` 人口，`x5`，60 帧默认口径）**：
+
+| 轮次 | 整帧 A1 / B / A2 (ms) | 整帧 Delta | P95 avgA → B (ms) | `MetaChain` | `SimZones` | `RenderPrep`（`minimap / layers / qs`） | `WorldTick`（`fv / cac / b3`） |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+| Round 1 | 31.28 / **23.86** / 35.28 | **`-28.3%` (`-9.42 ms`)** | 48.36 → **30.25** (`-18.1`) | `-48.2%` | `-72.4%` | `-67.5% / -13.5% / -35.3%` | **`-34.3% / -43.3% / -21.4%`** |
+| Round 2 | 33.09 / **25.82** / 32.48 | **`-21.2%` (`-6.96 ms`)** | 43.64 → **31.68** (`-12.0`) | `-50.8%` | `-71.6%` | `-65.1% / -13.5% / -31.3%` | **`-36.1% / -41.2% / -16.4%`** |
+| Round 3 | 33.86 / **25.19** / 31.41 | **`-22.8%` (`-7.44 ms`)** | 44.95 → **31.43** (`-13.5`) | `-44.1%` | `-72.9%` | `-58.8% / -11.8% / -35.7%` | **`-31.5% / -48.4% / -21.8%`** |
+| **三轮均值** | **32.90 → 24.96 ms** | **`-24.1%` (`-7.94 ms`)** | **`-14.5 ms`** | **`-47.7%`** | **`-72.3%`** | **`-63.8% / -12.9% / -34.1%`** | **`-34.0% / -44.3% / -19.9%`** |
+
+   > 等效帧率 **`30.4 → 40.1 FPS`（`+31.9%`）**；全 16 默认模块 `Active`（23 处补丁）、`trips=0`，`Player.log` 零 SmoothWorldBox 异常/警告。
+
+3. **小人口（`<500`）防负优化回归（14 号存档，`x5`，2 轮，`11–43` 单位 / `2,198–2,658` 建筑）**：
+   - 稳定 `16.67 ms (60.0 FPS)`（`0.0% / 0.0%`），零负优化；高阈值并行分支全自动回退串行（`ActorsFillVisible par=0, MetaHistoryCollect par=0, SimZonesUnits par=0, SimZonesClear par=0, SimZonesIslands par=0`）。
+
+4. **4+1 合成与真实第三方冲突探针（5/5 精准单子路径隔离通过）**：
+   - `Actor.isLying` (Postfix) → 仅 `actors_fill_visible: DegradedByConflict (patches=0)`，其余 15 个默认模块 `Active`；
+   - `SpriteSwitcher.checkAllStates` (Postfix) → 仅 `fav_switcher_scan: DegradedByConflict (patches=0)`，其余 15 个默认模块 `Active`；
+   - `WorldObject.startCollectHistoryData` (Postfix) → 仅 `meta_history_collect: DegradedByConflict (patches=0)`，其余 15 个默认模块 `Active`；
+   - `EnemyFinderContainer.getData` (Postfix) → 仅 `enemies_finder_fast: DegradedByConflict (patches=0)`，其余 15 个默认模块 `Active`；
+   - 真实第三方 `OneHundredTwentyFPS_NML` 共存且开启 `adaptive_fps_unlock` → 精准识别并降级 `adaptive_fps_unlock: DegradedByConflict (patches=0)`，其余 16 个默认模块 `Active`、`trips=0`；该含 `120FPS` 环境单轮参考对照（`7,440–7,684` 人口，`x5`）：`32.09 / 25.66 / 31.28 ms`（**`-19.0%` / `-6.03 ms`**，P95 `45.32 → 33.55 ms`）。

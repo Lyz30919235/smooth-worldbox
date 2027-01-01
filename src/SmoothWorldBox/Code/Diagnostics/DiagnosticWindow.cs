@@ -62,8 +62,8 @@ namespace SmoothWorldBox.Diagnostics
 
             bool zh = ModSettings.UseChineseUI;
             string title = zh
-                ? "SmoothWorldBox v0.3 白箱诊断 (F10 关闭)"
-                : "SmoothWorldBox v0.3 Diagnostics (F10 Close)";
+                ? "SmoothWorldBox v0.5 白箱诊断 (F10 关闭)"
+                : "SmoothWorldBox v0.5 Diagnostics (F10 Close)";
             _windowRect = GUI.Window(91042, _windowRect, DrawWindowContents, title);
         }
 
@@ -166,6 +166,11 @@ namespace SmoothWorldBox.Diagnostics
             GUILayout.Label($"[map_unit_layer] par={Interlocked.Read(ref MapUnitLayerPilot.ParallelRuns)} ({MapUnitLayerPilot.LastWallMs:F3}ms, actors={MapUnitLayerPilot.LastActorsProcessed})");
             GUILayout.Label($"[qs_family_icons] par={Interlocked.Read(ref QuantumFamilyIconsPilot.ParallelRuns)} ({QuantumFamilyIconsPilot.LastWallMs:F3}ms, vis={QuantumFamilyIconsPilot.LastVisibleCount})");
             GUILayout.Label($"[qs_favorite_items] par={Interlocked.Read(ref QuantumFavoriteItemsPilot.ParallelRuns)} ({QuantumFavoriteItemsPilot.LastWallMs:F3}ms, fav={QuantumFavoriteItemsPilot.LastFavoriteCount})");
+            GUILayout.Label($"[actors_fill_visible] par={Interlocked.Read(ref ActorsFillVisiblePilot.ParallelRuns)} ({ActorsFillVisiblePilot.LastWallMs:F3}ms, vis={ActorsFillVisiblePilot.LastVisibleCount})");
+            GUILayout.Label($"[fav_switcher_scan] itemPar={Interlocked.Read(ref FavSwitcherScanPilot.ItemParallelRuns)} ({FavSwitcherScanPilot.LastItemWallMs:F3}ms) | unitPar={Interlocked.Read(ref FavSwitcherScanPilot.UnitParallelRuns)}");
+            GUILayout.Label($"[meta_history_collect] par={Interlocked.Read(ref MetaHistoryCollectPilot.ParallelRuns)} ({MetaHistoryCollectPilot.LastTotalMs:F3}ms, homeFix={MetaHistoryCollectPilot.LastHomeChecksMain})");
+            GUILayout.Label($"[enemies_finder_fast] calls={Interlocked.Read(ref EnemiesFinderFastPilot.FastCalls)} | hits={Interlocked.Read(ref EnemiesFinderFastPilot.FastHits)} | misses={Interlocked.Read(ref EnemiesFinderFastPilot.FastMisses)}");
+            GUILayout.Label($"[adaptive_fps] on={ModSettings.EnableAdaptiveFps} | boosted={AdaptiveFpsPilot.IsBoosted} | fps={AdaptiveFpsPilot.CurrentAppliedFps} | ema={AdaptiveFpsPilot.EmaFrameMs:F1}ms");
         }
 
         private static void DrawHotspotsTab(bool zh)
@@ -312,6 +317,43 @@ namespace SmoothWorldBox.Diagnostics
                 zh ? "收藏物品图标并行预筛 (qs_favorite_items)" : "Favorite Items Filter (qs_favorite_items)");
             GUILayout.Label($"{(zh ? "收藏物品并行最小数量" : "Min Parallel Favorite Items")}: {ModSettings.MinParallelFavoriteItems}");
             ModSettings.MinParallelFavoriteItems = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelFavoriteItems, 128f, 8192f));
+
+            GUILayout.Space(6f);
+            GUILayout.Label(zh ? "--- 世界循环无损加速 (WorldTick 1:1 开关) ---" : "--- Lossless World Tick (WorldTick 1:1 Toggles) ---");
+
+            ModSettings.EnableActorsFillVisible = GUILayout.Toggle(
+                ModSettings.EnableActorsFillVisible,
+                zh ? "可见单位列表并行构建 (actors_fill_visible)" : "Parallel Visible Actors (actors_fill_visible)");
+            GUILayout.Label($"{(zh ? "可见列表并行最小人口阈值" : "Min Parallel Visible Actors")}: {ModSettings.MinParallelVisibleActors}");
+            ModSettings.MinParallelVisibleActors = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelVisibleActors, 256f, 8192f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableFavSwitcherScan = GUILayout.Toggle(
+                ModSettings.EnableFavSwitcherScan,
+                zh ? "收藏按钮图标并行早停扫描 (fav_switcher_scan)" : "Favorite Switcher Scan (fav_switcher_scan)");
+            GUILayout.Label($"{(zh ? "收藏扫描并行最小数量" : "Min Parallel Fav Scan")}: {ModSettings.MinParallelFavScan}");
+            ModSettings.MinParallelFavScan = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelFavScan, 256f, 8192f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableMetaHistory = GUILayout.Toggle(
+                ModSettings.EnableMetaHistory,
+                zh ? "年度元对象历史单遍并行 (meta_history_collect)" : "Meta History Single-Pass (meta_history_collect)");
+            GUILayout.Label($"{(zh ? "历史采集最小人口阈值" : "Min Parallel History Units")}: {ModSettings.MinParallelHistoryUnits}");
+            ModSettings.MinParallelHistoryUnits = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.MinParallelHistoryUnits, 256f, 8192f));
+
+            GUILayout.Space(4f);
+            ModSettings.EnableEnemiesFinderFast = GUILayout.Toggle(
+                ModSettings.EnableEnemiesFinderFast,
+                zh ? "索敌空间缓存快速路径 (enemies_finder_fast)" : "EnemiesFinder Fast Cache (enemies_finder_fast)");
+
+            GUILayout.Space(6f);
+            GUILayout.Label(zh ? "--- 自适应帧率控制 (默认关闭) ---" : "--- Adaptive Frame Pacing (Default Off) ---");
+
+            ModSettings.EnableAdaptiveFps = GUILayout.Toggle(
+                ModSettings.EnableAdaptiveFps,
+                zh ? "自适应帧率解锁 (adaptive_fps_unlock)" : "Adaptive FPS Unlock (adaptive_fps_unlock)");
+            GUILayout.Label($"{(zh ? "自适应目标高刷上限" : "Adaptive Target High FPS")}: {ModSettings.AdaptiveFpsTarget}");
+            ModSettings.AdaptiveFpsTarget = Mathf.RoundToInt(GUILayout.HorizontalSlider(ModSettings.AdaptiveFpsTarget, 60f, 240f));
         }
 
         private static void DrawBenchmarkTab(bool zh)

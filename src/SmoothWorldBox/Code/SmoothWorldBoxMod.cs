@@ -67,6 +67,26 @@ namespace SmoothWorldBox
                 FeatureCircuitBreaker.KeyQsFavoriteItems,
                 "QuantumSprite Favorite Items Parallel Filter",
                 "收藏物品图标并行预筛");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyActorsFillVisible,
+                "Actors Fill Visible Parallel",
+                "可见单位列表并行构建");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyFavSwitcherScan,
+                "Favorite Switcher Early-Exit Scan",
+                "收藏按钮图标并行早停扫描");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyMetaHistory,
+                "Meta History Single-Pass Parallel",
+                "年度元对象历史单遍并行采集");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyEnemiesFinderFast,
+                "EnemiesFinder Fast Cache Path",
+                "索敌空间缓存快速路径");
+            FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyAdaptiveFps,
+                "Adaptive Frame Rate Unlock (Opt-In)",
+                "自适应帧率解锁（可选）");
 
             string folderPath = GetDeclaration()?.FolderPath;
             ModSettings.LoadFrom(GetConfig());
@@ -77,7 +97,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.4 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.5 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -103,6 +123,11 @@ namespace SmoothWorldBox
             MapUnitLayerPilot.RegisterPatches(_harmonyGuard);
             QuantumFamilyIconsPilot.RegisterPatches(_harmonyGuard);
             QuantumFavoriteItemsPilot.RegisterPatches(_harmonyGuard);
+            ActorsFillVisiblePilot.RegisterPatches(_harmonyGuard);
+            FavSwitcherScanPilot.RegisterPatches(_harmonyGuard);
+            MetaHistoryCollectPilot.RegisterPatches(_harmonyGuard);
+            EnemiesFinderFastPilot.RegisterPatches(_harmonyGuard);
+            AdaptiveFpsPilot.RegisterPatches(_harmonyGuard);
             ConfigGuideButton.Install();
             SyncPilotStates();
 
@@ -122,6 +147,7 @@ namespace SmoothWorldBox
             }
 
             SyncPilotStates();
+            AdaptiveFpsPilot.OnUpdate();
             PerfCollector.OnUpdate();
             BenchmarkRunner.OnUpdate();
             AutoBenchmarkRunner.OnUpdate();
@@ -146,6 +172,9 @@ namespace SmoothWorldBox
             MapUnitLayerPilot.ClearScratch();
             QuantumFamilyIconsPilot.ClearScratch();
             QuantumFavoriteItemsPilot.ClearScratch();
+            ActorsFillVisiblePilot.ClearScratch();
+            EnemiesFinderFastPilot.ClearScratch();
+            AdaptiveFpsPilot.RestoreVanillaFrameRate();
             PerfCollector.Shutdown();
             ConfigGuideButton.Uninstall();
             _harmonyGuard?.UnpatchAll();
@@ -195,6 +224,21 @@ namespace SmoothWorldBox
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyQsFavoriteItems,
                 ModSettings.EnableQsFavoriteItems ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyActorsFillVisible,
+                ModSettings.EnableActorsFillVisible ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyFavSwitcherScan,
+                ModSettings.EnableFavSwitcherScan ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyMetaHistory,
+                ModSettings.EnableMetaHistory ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyEnemiesFinderFast,
+                ModSettings.EnableEnemiesFinderFast ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyAdaptiveFps,
+                ModSettings.EnableAdaptiveFps ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
         }
     }
 }

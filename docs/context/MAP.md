@@ -14,9 +14,9 @@
 | `docs/context/` | 当前状态、映射、操作手册、决策、风险与历史索引 | 是 | 已建立 |
 | `docs/research/` | 竞品拆解、原版并行机制证据与创新性评估 | 是 | 已建立 |
 | `docs/plans/` | 分阶段技术实现方案草案（如 v0.1 方案） | 是 | 已建立 |
-| `docs/USER_GUIDE.md` | 面向玩家的完整使用说明、全部 27 项开关/参数注释与推荐预设 | 是 | 已建立（v0.4） |
+| `docs/USER_GUIDE.md` | 面向玩家的完整使用说明、全部 36 项开关/参数注释与推荐预设 | 是 | 已建立（v0.5） |
 | `game_refs/` | 从本地 Steam 复制的只读参考程序集（版权文件，严禁上传） | **否（已忽略）** | 已同步 |
-| `src/` | C# 模组源码目录（`src/SmoothWorldBox/`，含 `Code/`、`Locales/`、`guide.html`、`mod.json`、`default_config.json` 与 `.csproj`） | 是 | 已建立（v0.4） |
+| `src/` | C# 模组源码目录（`src/SmoothWorldBox/`，含 `Code/`、`Locales/`、`guide.html`、`mod.json`、`default_config.json` 与 `.csproj`） | 是 | 已建立（v0.5） |
 | `scripts/` | 辅助脚本（如 `package_mod.sh` 生成含 `guide.html` 的 NML 源码加载布局） | 是 | 已建立 |
 
 ## 2. 目标环境与版本映射（已核实项 / 待核实项）

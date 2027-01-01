@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.4）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.5）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -81,6 +81,33 @@
 
 ---
 
+### 2.5 分组五：`WorldTick`（v0.5 世界循环无损加速——四条核心留存独立子路径）
+
+> v0.5 基于 v0.4 全量白箱画像继续切入低冲突主循环与空间索敌缓存，全部 4 条留存子路径均通过冻结快照 **`diff=0`** 严格等价验证与 4/4 单子路径冲突探针验证。在 6 号大人口存档（`7,091–7,642` 人口，`x5` 倍速，60 帧默认环境）全默认 16 模块 3 轮叠加实测中，整帧均值压降 **`-24.1%`（`-7.94 ms`，等效 `30.4 → 40.1 FPS`）**，P95 尖刺平均下降 **`14.5 ms`**。
+
+| 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `swb_enable_actors_fill_visible` | **可见单位列表并行构建**<br>`Parallel Visible Actors List Build` | 开关 | `true` | `true / false` | 两阶段无锁并行加速 `ActorManager.fillVisibleObjects`（8 类可见单位列表），主线程前缀和后按原版顺序并行分片写回。6 号存档 3 轮叠加实测 **`-31.5% ~ -36.1%`**（均值 `-0.201 ms/f`）。**推荐常开**。 |
+| `swb_min_parallel_visible_actors` | **可见列表并行最小人口阈值**<br>`Min Parallel Visible Actors` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才并行构建可见单位列表，小人口自动回退原版串行。默认 `1024`。 |
+| `swb_enable_fav_switcher_scan` | **收藏按钮图标并行早停扫描**<br>`Parallel Favorite Switcher Scan` | 开关 | `true` | `true / false` | 加速 `check_anything_changed` 中 `FavoriteItemSpriteSwitcher.hasAny()` 与 `FavoriteUnitSpriteSwitcher.hasAny()` 的全表扫描（0 收藏物品时原版每帧全扫 8,500+ 物品），不 Hook `switchFavorite`，兼容任意直接修改 `data.favorite` 的 Mod。6 号存档 3 轮叠加实测 `check_anything_changed` **`-41.2% ~ -48.4%`**（均值 `-0.214 ms/f`）。**推荐常开**。 |
+| `swb_min_parallel_fav_scan` | **收藏扫描并行最小数量**<br>`Min Parallel Favorite Scan Count` | 整数滑块 | `1024` | `256 ~ 8192` | 物品或单位总数达到该值后才启用多线程早停扫描（单位先串行探测前 256 项，命中即返回）。默认 `1024`。 |
+| `swb_enable_meta_history` | **年度元对象历史单遍并行采集**<br>`Single-Pass Parallel Meta History` | 开关 | `true` | `true / false` | 重构每年 12 月触发的 `MapBox.updateMetaHistory`，用共享王国缓存与单遍并行聚合消除 `War` / `City` / `Kingdom` / `Religion` / `Alliance` 等 4–15 遍重复单位遍历；失效房屋清理严格留在主线程执行，与原版 1,424 行全部字段 **`diff=0`** 等价。6 号存档冻结快照单次 **`81.84 → 19.70 ms`（`4.15×`）**，稳态实测 **`6.17 ms`（`13.3×`）**。**强烈推荐常开**。 |
+| `swb_min_parallel_history_units` | **历史采集优化最小人口阈值**<br>`Min Parallel History Units` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才启用单遍并行年度历史采集，小人口自动回退原版。默认 `1024`。 |
+| `swb_enable_enemies_finder_fast` | **索敌空间缓存快速路径**<br>`EnemiesFinder Fast Cache Path` | 开关 | `true` | `true / false` | **不动战斗 AI 本体（`b3_findEnemyTarget`）**，仅在单线程零竞态下用扁平 `chunk.id` 槽位数组、按帧 `kingdomId → isEnemy` 缓存、缓存 `peaceful_monsters` 法则与零装箱循环取代 `EnemiesFinder` 的嵌套字典与装箱 `AddRange`；100% 保持 `Randy.randomChance(0.8f)` 顺序与结果列表一致。6 号存档 3 轮叠加实测 `b3_findEnemyTarget` **`-16.4% ~ -21.8%`**（均值 `-0.263 ms/f`）。**强烈推荐常开**。 |
+
+---
+
+### 2.6 分组六：`FramePacing`（v0.5 可选自适应帧率控制——默认关闭）
+
+> **注意**：若已安装第三方 `120FPS` Mod（如 `OneHundredTwentyFPS_NML`），SmoothWorldBox 启动期会自动检测并把 `adaptive_fps_unlock` 标记为 `DegradedByConflict (patches=0)`，绝不互相争抢 `Application.targetFrameRate`。
+
+| 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `swb_enable_adaptive_fps` | **自适应帧率解锁（默认关闭）**<br>`Adaptive Frame Rate Unlock (Default Off)` | 开关 | `false` | `true / false` | 未安装第三方高刷 Mod、且原版未开启 VSync 或 30 帧锁定时，轻负载（EMA `< 13.5 ms` 且人口 `< 4000` 持续 1.5s）自动放开至目标高刷；大人口重负载（EMA `> 19.0 ms` 或人口 `>= 4000` 持续 1.0s）自动平滑退回 `60` 限帧防 CPU 争抢。关闭或退出时自动恢复原版设置。**默认关闭**，按需开启。 |
+| `swb_adaptive_fps_target` | **自适应目标高刷上限**<br>`Adaptive Target High FPS` | 整数滑块 | `120` | `60 ~ 240` | 轻负载时放开的目标最高帧率（仅当 `swb_enable_adaptive_fps` 开启时生效）。默认 `120`。 |
+
+---
+
 ## 3. 冲突自动降级与 F10 状态徽章说明
 
 SmoothWorldBox 在启动期 `PostInit` 阶段由 `HarmonyGuard` 对每个子路径的目标方法与全部伴随方法执行原子扫描，并在运行期由 `FeatureCircuitBreaker` 逐模块监控异常：
@@ -90,7 +117,9 @@ SmoothWorldBox 在启动期 `PostInit` 阶段由 `HarmonyGuard` 对每个子路�
 - **`DegradedByConflict (patches=0)`**：启动期检测到其他 Mod 对该子路径的目标方法或伴随方法打了 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速。
 - **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑，避免游戏崩溃或存档损坏。
 
-> **注**：关于 `cities`（`CityManager.update`），经 v0.3 实机白箱探针实测，6 号存档下 `updateTotalFood`（`0.091 ms/帧`）与 `updateCitizens`（`0.021 ms/帧`）占比极小，`updateCityStatus` 每帧仅触发平均 `1.61` 个脏城市且涉及非线程安全随机遍历，其余近半耗时属于高冲突玩法 AI，因此 v0.3 诚实评估后不强行并行化 `cities`，优先保障兼容性与稳定收益。
+> **注（诚实淘汰记录）**：
+> - `cities`（`CityManager.update`，v0.3 实证）：纯统计段仅 `0.112 ms/f`，`updateCityStatus` 每帧仅 `1.61` 个脏城市且含非线程安全随机遍历，近半为高冲突玩法 AI，故不强行并行化。
+> - `buildings_components`（`BatchBuildings.updateComponents`，v0.5 实证）：经单路隔离两轮实测负优化（`+10.2% / +16.0%`，因 Phase 0 探针自身计时放大了 `Wheat` 开销，原版实际仅 `0.54–0.68 ms/f`），跨批线程屏障开销高于纯加法收益，已诚实淘汰移除。
 
 ---
 
