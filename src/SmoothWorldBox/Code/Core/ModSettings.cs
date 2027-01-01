@@ -64,6 +64,13 @@ namespace SmoothWorldBox.Core
 
         public static bool EnableBuildingsComponentsFast = true;
 
+        public static bool EnableSmoothMovementFast = true;
+
+        public static bool EnableMetaDirtyUnitsFast = true;
+        public static int MinParallelDirtyUnitsActors = 1024;
+
+        public static bool EnableMapLayersFast = true;
+
         public static bool EnableAdaptiveFps = false;
         public static int AdaptiveFpsTarget = 120;
 
@@ -131,6 +138,15 @@ namespace SmoothWorldBox.Core
         public static bool EffectiveBuildingsComponentsFast =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableBuildingsComponentsFast) : EnableBuildingsComponentsFast;
 
+        public static bool EffectiveSmoothMovementFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableSmoothMovementFast) : EnableSmoothMovementFast;
+
+        public static bool EffectiveMetaDirtyUnitsFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMetaDirtyUnitsFast) : EnableMetaDirtyUnitsFast;
+
+        public static bool EffectiveMapLayersFast =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMapLayersFast) : EnableMapLayersFast;
+
         public static void LoadFrom(ModConfig config)
         {
             if (config == null)
@@ -197,6 +213,11 @@ namespace SmoothWorldBox.Core
 
             EnableBuildingsComponentsFast = ReadBool(config, "WorldTick", "swb_enable_buildings_components_fast", EnableBuildingsComponentsFast);
 
+            EnableSmoothMovementFast = ReadBool(config, "WorldTick", "swb_enable_smooth_movement_fast", EnableSmoothMovementFast);
+            EnableMetaDirtyUnitsFast = ReadBool(config, "WorldTick", "swb_enable_meta_dirty_units_fast", EnableMetaDirtyUnitsFast);
+            MinParallelDirtyUnitsActors = ClampInt(ReadInt(config, "WorldTick", "swb_min_parallel_dirty_units_actors", MinParallelDirtyUnitsActors), 256, 8192);
+            EnableMapLayersFast = ReadBool(config, "RenderingPrep", "swb_enable_map_layers_fast", EnableMapLayersFast);
+
             EnableAdaptiveFps = ReadBool(config, "FramePacing", "swb_enable_adaptive_fps", EnableAdaptiveFps);
             AdaptiveFpsTarget = ClampInt(ReadInt(config, "FramePacing", "swb_adaptive_fps_target", AdaptiveFpsTarget), 60, 240);
         }
@@ -239,6 +260,10 @@ namespace SmoothWorldBox.Core
         public static void OnStatusUpdateFastChanged(bool value) => EnableStatusUpdateFast = value;
         public static void OnMinParallelStatusesChanged(int value) => MinParallelStatuses = ClampInt(value, 256, 8192);
         public static void OnBuildingsComponentsFastChanged(bool value) => EnableBuildingsComponentsFast = value;
+        public static void OnSmoothMovementFastChanged(bool value) => EnableSmoothMovementFast = value;
+        public static void OnMetaDirtyUnitsFastChanged(bool value) => EnableMetaDirtyUnitsFast = value;
+        public static void OnMinParallelDirtyUnitsActorsChanged(int value) => MinParallelDirtyUnitsActors = ClampInt(value, 256, 8192);
+        public static void OnMapLayersFastChanged(bool value) => EnableMapLayersFast = value;
         public static void OnAdaptiveFpsChanged(bool value) => EnableAdaptiveFps = value;
         public static void OnAdaptiveFpsTargetChanged(int value) => AdaptiveFpsTarget = ClampInt(value, 60, 240);
 

@@ -269,6 +269,32 @@
       "Type": "SWITCH",
       "BoolVal": true,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnBuildingsComponentsFastChanged"
+    },
+    {
+      "Id": "swb_enable_smooth_movement_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnSmoothMovementFastChanged"
+    },
+    {
+      "Id": "swb_enable_meta_dirty_units_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMetaDirtyUnitsFastChanged"
+    },
+    {
+      "Id": "swb_min_parallel_dirty_units_actors",
+      "Type": "INT_SLIDER",
+      "IntVal": 1024,
+      "MinIntVal": 256,
+      "MaxIntVal": 8192,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelDirtyUnitsActorsChanged"
+    },
+    {
+      "Id": "swb_enable_map_layers_fast",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMapLayersFastChanged"
     }
   ],
   "FramePacing": [

@@ -247,8 +247,8 @@
       <div class="header-row">
         <div>
           <h1>
-            <span class="zh">SmoothWorldBox v0.6.0 — 使用说明与全开关注释</span>
-            <span class="en">SmoothWorldBox v0.6.0 — User Guide &amp; Config Reference</span>
+            <span class="zh">SmoothWorldBox v0.7.0 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.7.0 — User Guide &amp; Config Reference</span>
           </h1>
           <p class="subtitle">
             <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
@@ -712,6 +712,20 @@
             <span class="en">Minimum item count before parallelizing favorite item visibility filtering.</span>
           </p>
         </div>
+
+        <div class="option-card" data-search="swb_enable_map_layers_fast map layers lava flash burned fire texture 地图 图层 岩浆 闪光 局部 上传">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">辅助地图图层脏像素局部上传</span><span class="en">Aux MapLayers Dirty Texture Upload</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_map_layers_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">对 <code>PixelFlashEffects</code>、<code>LavaLayer</code>、<code>BurnedTilesLayer</code> 与 <code>FireLayer</code> 跳过零变动上传，改用稀疏或子矩形 <code>SetPixels32 + Apply(false)</code> 比特等价更新。<code>1536×1536</code> 实测 <code>map_layers_draw -28.8% ~ -30.1%</code>，6 号常规存档 <code>map_layers -61.3% ~ -62.3%</code>。</span>
+            <span class="en">Skips zero-diff uploads and uses sparse/sub-rect SetPixels32 with Apply(false) on PixelFlashEffects, LavaLayer, BurnedTilesLayer, and FireLayer.</span>
+          </p>
+        </div>
       </div>
     </section>
 
@@ -867,8 +881,50 @@
             </div>
           </div>
           <p class="option-desc">
-            <span class="zh">零线程池开销按批维护有序活跃建筑组件列表，休眠满果子空转灌木（消除冷缓存 <code>HashSet&lt;string&gt;.Contains("has_resources")</code>）与空操作蜂巢并按事件精准唤醒，内联小麦与烟雾组件。<code>1536×1536</code> 超大地图实测 <code>update_components -96.7% ~ -96.9% (-4.27 ~ -4.53 ms/f)</code>，6 号常规存档 <code>-18.7% ~ -35.3%</code>。</span>
+            <span class="zh">零线程池开销按批维护有序活跃建筑组件列表，休眠满果子空转灌木（消除冷缓存 <code>HashSet&lt;string&gt;.Contains("has_resources")</code>）与空操作蜂巢并按事件精准唤醒，内联小麦与烟雾组件。<code>1536×1536</code> 超大地图实测 <code>update_components -95.4% ~ -96.9%</code>，6 号常规存档 <code>-18.7% ~ -38.3%</code>。</span>
             <span class="en">Maintains zero-thread per-batch active component caches, sleeps FULL_IDLE fruit bushes and no-op beehives with event-driven waking, and inlines Wheat/Smoke updates.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_smooth_movement_fast smooth movement u10 interpolation 平滑 移动 插值 内联">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">平滑移动无锁内联快路径</span><span class="en">Smooth Movement Inline Fast Path</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_smooth_movement_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">对 <code>u10_checkSmoothMovement</code> 中约 90% 的未跨格纯插值单位走零线程内联快路径；跨格单位原样交由原版 <code>updateMovement</code>（与 <code>TidesAndCities</code> 完全兼容）。6 号存档叠加实测 <code>u10 -15.2% ~ -27.6%</code>。</span>
+            <span class="en">Zero-thread inline interpolation fast path for non-crossing actors in u10_checkSmoothMovement; tile-crossing actors delegate verbatim to vanilla updateMovement.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_meta_dirty_units_fast dirty units checkDirtyUnits subspecies parallel 元对象 脏单位 并行 快筛">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">元对象脏单位并行快筛</span><span class="en">Meta Dirty Units Parallel Fast</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_meta_dirty_units_fast</span>
+              <span class="badge on"><span class="zh">默认：开启</span><span class="en">Default: ON</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">保留按元对象管理器互不重叠的多核 <code>Parallel.For</code>，叠加直接下标稀疏收集、1–2 脏对象 <code>ReferenceEquals</code> 零解引用快筛、稀疏 <code>unDirty</code> 与融合单遍 <code>Subspecies.cacheCounters</code>。6 号存档叠加实测 <code>check_dirty_meta_units -36.5% ~ -47.0%</code>。</span>
+            <span class="en">Keeps vanilla disjoint per-manager Parallel.For parallelism while adding direct-index sparse collection, ReferenceEquals fast checks for 1-2 dirty objects, sparse unDirty, and fused single-pass Subspecies.cacheCounters.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_min_parallel_dirty_units_actors dirty units threshold 脏单位 并行 阈值">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">脏单位并行最小人口阈值</span><span class="en">Min Parallel Dirty Units Actors</span></div>
+            <div class="badges">
+              <span class="badge id">swb_min_parallel_dirty_units_actors</span>
+              <span class="badge slider"><span class="zh">默认：1024 (256–8192)</span><span class="en">Default: 1024 (256–8192)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">存活单位数达到此值且有 <code>&gt;=2</code> 个脏管理器时启用按管理器多核并行，小人口自动回退串行。</span>
+            <span class="en">Minimum alive actor count before dispatching dirty meta managers in parallel.</span>
           </p>
         </div>
       </div>

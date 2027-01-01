@@ -492,3 +492,66 @@
 - `BuildingFruitGrowth.update` (Postfix) → 仅 `buildings_components_fast: DegradedByConflict (patches=0, trips=0)`，其余 18 个默认模块 `Active`。
 
 > 同步修复：`AutoBenchmarkRunner.DoPerfForceOffWait` 原先依赖 `_stateTimer < 0.05f` 触发切换，在大地图单帧耗时 `>50ms` 时可能被跳过；v0.6.0 改为 `_doPerfForceApplied` 一次性布尔保证必执行。
+
+---
+
+## 13. v0.7.0 P0 四大核心热点无损深挖、实证取舍与全矩阵实机验收
+
+> 核验日期：`2027-01-02`；环境：WorldBox `0.51.2` + NeoModLoader `1.2.0.1` + Unity `2022.3.60f1`（全程保留 `SmoothWorldBox`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod 完整共存，正常图形模式、只读 + SaveGuard）。
+
+### 13.1 Phase 0 零失真白箱根因剖析（双阶段：Phase A 零插桩原生 `Bench` → Phase B 粗粒度只读统计）
+
+1. **`u10_checkSmoothMovement`（`BatchActors.u10_checkSmoothMovement`）**：
+   - Phase A 原生：6 号存档 `DO Perf=OFF` **`0.956 ms/f`**（均 `1.076`）、`DO Perf=ON` **`0.901 ms/f`**（均 `1.027`），`1536×1536`（2k 单位）`0.111 ms/f`。
+   - **关键占比**：6 号存档 **`pureInterpNoCross` 高达 `90.5%–91.1%`**，`willCrossTile` 仅 **`5.2%`**，`needsCalibrate` 仅 **`3.82%–4.44%`**；`hasCanFlip=99.8%` 但全部单位共用 `ActorAssetLibrary` 默认恒真 `check_flip` 委托（`<>c.<linkAssets>b__15_0`）；`TidesAndCities` 仅补丁 `Actor.moveTo` / `findCurrentTile`，零冲突。
+   - **方案**：零线程池内联快路径 **`smooth_movement_fast`**（前置 `beh_actor_target != null` 短路、消除默认委托与二次 `Sqrt`、跨格单位 100% 原样委托原版 `Actor.updateMovement`）。
+
+2. **`buildings.update_spread_plants / trees / fungi`（诚实淘汰）**：
+   - Phase A 原生：6 号存档 `0.026 + 0.013 + 0.017 = 0.056 ms/f`；`1536×1536` **`0.164 + 0.207 + 0.032 = 0.403 ms/f`**（427 个 batch 同帧同步爆发，`plants` `68.2%`、`trees` `53.4%` 撞区块上限，但仍真实触发 `6,327` 植物 / `3,818` 树木 `addBuilding()`）。
+   - **淘汰铁证**：`DiplomacyOverhaul/Code/Government/Reforms.Settle.cs` 对 `BuildingManager.canBuildFrom` 挂有永久 Harmony **`Transpiler`（`Patch_BuildBiome`）**，即使 `DO Perf=OFF` 也恒定触发 `HarmonyGuard` 安全降级 `DegradedByConflict (patches=0)`；结合均摊收益有限且核心爆发成本在不可跳过的 `addBuilding()`，决定**诚实淘汰并彻底移除代码与配置**。
+
+3. **`check_dirty_meta_units`（`MapBox.checkDirtyUnits` —— 单线程负优化 → 并行反转）**：
+   - Phase A 原生：6 号存档 **`0.757–0.843 ms/f`**（`dirty>=3` 占 `62%–64%`，均值 `1.01–1.05 ms/call`）；脏对象极稀疏（`families` `1.5/1,136 = 0.1%`，`subspecies` `1.1%–1.2%`，`kingdoms_wild` `0.6%`）。
+   - **单线程版教训**：首版单线程合并虽然省下总 CPU，但因原版在 `dirty>=3` 时已使用 12 核 `Parallel.ForEach`，单线程塞回主线程导致单路隔离负优化 **`+56.5% / +21.4%`**。
+   - **并行升级方案 **`meta_dirty_units_fast`****：保留按管理器互不重叠的 `Parallel.For`（阈值 `swb_min_parallel_dirty_units_actors=1024`），叠加直接下标稀疏收集、**1–2 脏对象 `ReferenceEquals` 零解引用快筛**、稀疏 `unDirty` 与单遍融合 `Subspecies.cacheCounters()`（`PlotManager.cancelPlot` 严格延迟至主线程），并补齐 `dying/civ` 空 `kingdom` 防空保护。
+
+4. **`map_layers_draw` 与 GPU 纹理上传**：
+   - Phase A 原生：6 号存档 **`0.709–0.777 ms/f`**（`LavaLayer` 437/437 帧无条件上传 **`0.080–0.090 ms/f`**），`1536×1536` **`1.161 ms/f`**（`PixelFlashEffects` 独占 **`0.408 ms/f`**，其中 92.6% 为 9.4 MB RGBA32 纹理上传）。
+   - **方案**：**`map_layers_fast`**（仅针对无 mipmap 的 `PixelFlashEffects` / `LavaLayer` / `BurnedTilesLayer` / `FireLayer` 跳过零变动上传，改用稀疏单像素 `<=64` 或子矩形 `SetPixels32 + Apply(false)`；绝不 Patch `MapLayer.updatePixels`，与 v0.4 模块零自冲突）。
+
+### 13.2 冻结快照严格等价探针（全部 `diff=0`、`rngDiff=0`）
+
+- **6 号大人口存档**：
+  - `TEST_SMOOTH_MOVEMENT`: `tested=705–1238, diff=0`（精确 `BitConverter` 浮点位一致）；
+  - `TEST_META_DIRTY_UNITS`（并行升级后）: `handled=True, dirtyMgrs=11, didScan=True, objsCompared=54, nullKingDying=2, nullKingCiv=0, diff=0`；
+  - `TEST_VEGETATION_SPREAD`（淘汰前核验）: `tested=2000, rngDiff=0, diff=0`（修正 `Randy.rand` 状态快照后）；
+  - `TEST_MAP_LAYERS_FAST`: `Flash(20,d=0) FlashRect(144,d=0) Lava(15,d=0) Burned(15,d=0) Fire(15,d=0) diff=0`（GPU `GetPixels32()` 回读比特级一致）。
+- **`1536×1536` 超大地图**：`TEST_SMOOTH_MOVEMENT (824, diff=0)`、`TEST_META_DIRTY_UNITS (10, diff=0)`、`TEST_VEGETATION_SPREAD (2000, rngDiff=0, diff=0)`、`TEST_MAP_LAYERS_FAST (diff=0)`。
+
+### 13.3 单路隔离 A/B/A 实证与诚实淘汰
+
+| 候选子路径 | 6 号大人口存档（2 轮） | `1536×1536` 超大地图 | 14 号小人口（1 轮） | 判定 |
+| :--- | :--- | :--- | :--- | :---: |
+| `smooth_movement_fast` | `u10` **`-22.1% / -26.2%`**（`-0.238 / -0.314 ms/f`） | `u10 -59.1% / +8.1%`（仅 ~300 移动单位） | `frame 0.0%` | **留存** |
+| `map_layers_fast` | `mapL` **`-62.3% / -61.0%`**、`layers -7.7% / -3.7%` | `layers` **`-24.6% / -18.5%`**（`frame -2.3% / -1.5%`） | `frame 0.0%`, `layers -7.5%` | **留存** |
+| `meta_dirty_units_fast`（单线程初版） | `units` **`+56.5% / +21.4%`**（负优化） | `units +7.8%` | `frame 0.0%` | 升级并行 |
+| `meta_dirty_units_fast`（并行版） | `units` **`-44.5% / -34.2%`**（`R2: 0.788→0.520→0.791 ms/f`） | `units -64.3%`, `frame -2.3%` | `frame +0.3%`（`par=0` 回退） | **留存** |
+| `vegetation_spread_fast` | 恒定 `DegradedByConflict`（`DO` 永久 `Transpiler`） | 恒定 `DegradedByConflict` | — | **诚实淘汰** |
+
+### 13.4 全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）
+
+| 组别 | 场景与 Mod 组合 | 状态（Active / Degraded / Tripped） | 整帧 A1 / B / A2 (ms) | 整帧 Delta（均值） | v0.7.0 新增 3 子项表现 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **M1** | 全默认 22 模块（`DO Perf=OFF`，6 号存档 `7,339–7,647`，3 轮，`120FPS` 共存） | `22 / 1 / 0` | R1: `27.13 / 23.14 / 32.20`<br>R2: `31.86 / 23.84 / 32.35`<br>R3: `32.71 / 25.25 / 35.57` | **`-22.0% / -25.7% / -26.0%`**<br>（均 **`-24.6%` / `-7.90 ms`**，P95 `-10.79 ms`） | `u10`: **`-27.6% / -15.2% / -19.7%`**<br>`units`: **`-36.5% / -47.0% / -46.0%`**<br>`mapL`: **`-62.3% / -61.8% / -61.3%`** |
+| **M2** | 全默认 22 模块（`DO Perf=OFF`，14 号小人口，1 轮） | `22 / 1 / 0` | — | **`-0.5%`**（`-0.04 ms`，`120.0 FPS` 稳定） | 零负优化（`par=0` 自动回退） |
+| **M3** | 全默认 22 模块（`1536×1536` `tides_endless`，2,000 单位 / `94k–114k` 建筑，2 轮） | `22 / 1 / 0` | R1: `18.60 / 13.46 / 19.20`<br>R2: `18.90 / 13.41 / 18.96` | **`-28.8% / -29.2%`**<br>（均 **`-29.0%` / `-5.49 ms`**，P95 `-9.60 ms`） | `layers`: **`-30.1% / -28.8%`**（`-0.441 / -0.411 ms/f`）<br>`bComp`: **`-95.8% / -95.4%`**<br>`u5`: **`-35.9% / -39.0%`**<br>`stat`: **`-66.1% / -72.8%`** |
+| **M4** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（6 号存档 `7,353–7,664`，2 轮） | **`15 / 8 / 0`**\* | R1: `26.38 / 21.10 / 25.94`<br>R2: `25.16 / 21.18 / 27.66` | **`-19.4% / -19.8%`**<br>（均 **`-19.6%` / `-5.15 ms`**） | `u10`: **`-22.9% / -24.9%`**<br>`units`: **`-44.5% / -50.3%`**<br>`mapL`: **`-58.0% / -57.9%`**<br>`layers`: **`-9.0% / -15.3%`** |
+| **M5** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（14 号小人口 `15–37`，1 轮） | `15 / 8 / 0` | `8.35 / 8.35 / 8.35` | **`0.0%`**（`120.0 FPS` 稳定） | 零负优化 |
+
+> \* 注：v0.6.0 与 v0.7.0 新增的全部 6 个模块与 `DiplomacyOverhaul.Perf` **零重叠**，三方同开活跃模块从 v0.5.1 的 `9/8/0` → v0.6.0 的 `12/8/0` → v0.7.0 的 **`15/8/0`**，整帧收益从 `-10.2%` → `-11.9%` → **`-19.6%`（`-5.15 ms`）**。
+
+### 13.5 新子路径合成冲突探针（3/3 精准单子路径隔离通过）
+
+- `Actor.checkFlip` (Postfix) → 仅 `smooth_movement_fast: DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块 `Active`；
+- `SubspeciesManager.cacheCounters` (Postfix) → 仅 `meta_dirty_units_fast: DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块 `Active`；
+- `PixelFlashEffects.flashPixel` (Postfix) → 仅 `map_layers_fast: DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块 `Active`。

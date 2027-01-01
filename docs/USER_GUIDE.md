@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.6.0）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.7.0）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -78,12 +78,13 @@
 | `swb_min_parallel_families` | **家族图标并行最小数量**<br>`Min Parallel Families` | 整数滑块 | `256` | `64 ~ 4096` | 世界家族总数达到该值后才并行预筛可见家族，小地图自动回退原版串行。默认 `256`。 |
 | `swb_enable_qs_favorite_items` | **收藏物品图标并行预筛**<br>`QuantumSprite Favorite Items Parallel Filter` | 开关 | `true` | `true / false` | 并行只读扫描 `ItemManager.list` 并筛选可见收藏物品（不 Hook `Item.switchFavorite`，兼容任意直接改 `data.favorite` 的 Mod），主线程仅绘制极少数命中物品。6 号存档实测 `favorites_items` 压降 **`-50.2% ~ -57.2%`**。**强烈推荐常开**。 |
 | `swb_min_parallel_favorite_items` | **收藏物品并行最小数量**<br>`Min Parallel Favorite Items` | 整数滑块 | `512` | `128 ~ 8192` | 世界物品总数达到该值后才并行预筛收藏物品，小地图自动回退原版串行。默认 `512`。 |
+| `swb_enable_map_layers_fast` | **辅助地图图层脏像素局部上传**<br>`Aux MapLayers Dirty Texture Upload` | 开关 | `true` | `true / false` | 针对无 mipmap 的 `PixelFlashEffects`、`LavaLayer`、`BurnedTilesLayer` 与 `FireLayer`：跳过零像素变动上传，改用稀疏单像素或子矩形 `SetPixels32 + Apply(false)` 比特级等价更新（不 Hook `MapLayer.updatePixels`，与 v0.4 模块零自冲突）。`1536×1536` 超大地图实测 `map_layers_draw` **`-28.8% ~ -30.1%`（`-0.41 ~ -0.44 ms/f`）**，6 号常规存档 `map_layers` **`-61.3% ~ -62.3%`**。**强烈推荐常开**。 |
 
 ---
 
-### 2.5 分组五：`WorldTick`（v0.5–v0.6 世界循环无损加速——七条核心留存独立子路径）
+### 2.5 分组五：`WorldTick`（v0.5–v0.7 世界循环无损加速——九条核心留存独立子路径）
 
-> v0.5 基于 v0.4 全量白箱画像切入 4 条低冲突主循环与空间索敌缓存子路径；v0.6 进一步对 `u5_curTileAction`、`StatusManager.update` 与 `BatchBuildings.updateComponents` 根因深挖，新增 3 条严格等价 **`diff=0`** 子路径并全部通过单路隔离实证与 3/3 合成冲突探针。在 6 号大人口存档（`7,320–7,675` 人口，`x5` 倍速，`120FPS` 共存环境）全默认 **19** 模块 3 轮叠加实测中，整帧均值压降 **`-19.2%`（`-5.51 ms`，等效 `35.1 → 43.5 FPS`）**，P95 尖刺平均下降 **`9.85 ms`**；在 `1536×1536` 超大地图（`~112k–133k` 建筑）两轮叠加实测中，整帧均值压降 **`-34.1%`（`-7.22 ms`）**。
+> v0.5 基于 v0.4 全量白箱画像切入 4 条低冲突主循环与空间索敌缓存子路径；v0.6 落地 `actor_tile_action_fast`、`status_update_fast`、`buildings_components_fast` 三条严格等价子路径；**v0.7** 新增 `smooth_movement_fast`（零线程内联纯插值）与 `meta_dirty_units_fast`（按管理器互不重叠 `Parallel.For` + `ReferenceEquals` 快筛 + 融合 `Subspecies.cacheCounters`），全部通过 **`diff=0`** 冻结快照探针与合成冲突探针。在 6 号大人口存档（`7,339–7,647` 人口，`x5` 倍速，`120FPS` 共存环境）全默认 **22** 模块 3 轮叠加实测中，整帧均值压降 **`-24.6%`（`-7.90 ms`）**，P95 尖刺平均下降 **`10.79 ms`**；在 `1536×1536` 超大地图（`~94k–114k` 建筑）两轮叠加实测中，整帧均值压降 **`-29.0%`（`-5.49 ms`，P95 `-9.60 ms`）**。
 
 | 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -97,7 +98,10 @@
 | `swb_enable_actor_tile_action_fast` | **单位地形交互无损快筛**<br>`Actor Tile Action Fast Filter` | 开关 | `true` | `true / false` | 零线程池开销快筛 `BatchActors.u5_curTileAction`：结合全图/分区火焰计数 `WorldBehaviourActionFire._tiles/_fires`，跳过 **99.6%–99.9%** 位于普通平地零操作或已提前跳过状态的单位，命中特殊单位（岩浆/火焰/水陆交互/踏板建筑等）严格按原版顺序调用 `Actor.u5_curTileAction()`。6 号存档实测 `u5_curTileAction` **`-35.6% ~ -38.1%`**（约 `-0.31 ms/f`），`1536×1536` 实测 **`-40.0%`**。**强烈推荐常开**。 |
 | `swb_enable_status_update_fast` | **状态更新融合与并行预筛**<br>`Status Update Fused/Parallel Path` | 开关 | `true` | `true / false` | 两级自适应优化 `StatusManager.update`：低状态数走单遍融合循环并在零死亡状态/零回调时跳过 `checkDead` 倒序空扫；高状态数自动切入无锁并行计时预筛 + 主线程有序提交，兼容第三方自定义 `StatusAsset.get_sprites_count` 委托。6 号存档稳态实测 `stasuses` **`-74.9% ~ -76.8%`**（约 `-0.66 ~ -0.70 ms/f`），`1536×1536` 实测 **`-65.5% ~ -73.8%`**。**强烈推荐常开**。 |
 | `swb_min_parallel_statuses` | **状态并行最小数量阈值**<br>`Min Parallel Statuses` | 整数滑块 | `1024` | `256 ~ 8192` | 世界活跃状态总数达到该值后才启用无锁并行预筛，小规模自动走单遍融合快速路径。默认 `1024`。 |
-| `swb_enable_buildings_components_fast` | **建筑组件稀疏活跃缓存**<br>`Building Components Sparse Cache` | 开关 | `true` | `true / false` | 彻底取代 v0.5 已淘汰的跨批并行方案：零线程池开销按批维护有序活跃组件列表，休眠 **100% 空转的满果子灌木**（消除冷缓存 `HashSet<string>.Contains("has_resources")`）与空操作 `Beehive`，并通过 Postfix 事件精准唤醒，内联 `Wheat` 与 `BuildingSmokeEffect`（提取 `Time.deltaTime`）。`1536×1536` 超大地图实测 `update_components` **`-96.7% ~ -96.9%`（`-4.27 ~ -4.53 ms/f`）**，6 号常规存档实测 **`-18.7% ~ -35.3%`**。**强烈推荐常开**。 |
+| `swb_enable_buildings_components_fast` | **建筑组件稀疏活跃缓存**<br>`Building Components Sparse Cache` | 开关 | `true` | `true / false` | 彻底取代 v0.5 已淘汰的跨批并行方案：零线程池开销按批维护有序活跃组件列表，休眠 **100% 空转的满果子灌木**（消除冷缓存 `HashSet<string>.Contains("has_resources")`）与空操作 `Beehive`，并通过 Postfix 事件精准唤醒，内联 `Wheat` 与 `BuildingSmokeEffect`（提取 `Time.deltaTime`）。`1536×1536` 超大地图实测 `update_components` **`-95.4% ~ -96.9%`**，6 号常规存档实测 **`-18.7% ~ -38.3%`**。**强烈推荐常开**。 |
+| `swb_enable_smooth_movement_fast` | **平滑移动无锁内联快路径**<br>`Smooth Movement Inline Fast Path` | 开关 | `true` | `true / false` | 零线程池开销内联优化 `BatchActors.u10_checkSmoothMovement` 中 **90.5%–91.1%** 的未跨格纯坐标插值单位（前置 `beh_actor_target != null` 短路、消除默认恒真 `check_flip` 委托与二次 `Sqrt`）；跨格单位（`5.2%`）100% 原样委托原版 `Actor.updateMovement`，与 `TidesAndCities`（`Actor.moveTo` / `findCurrentTile`）零冲突。6 号存档单路隔离实测 `u10` **`-22.1% / -26.2%`**，叠加实测 **`-15.2% ~ -27.6%`**。**强烈推荐常开**。 |
+| `swb_enable_meta_dirty_units_fast` | **元对象脏单位并行快筛**<br>`Meta Dirty Units Parallel Fast` | 开关 | `true` | `true / false` | 保留原版按元对象管理器互不重叠的多核 `Parallel.For`，叠加直接下标稀疏收集、**1–2 脏对象 `ReferenceEquals` 零解引用快筛**（如 `families` 仅 `0.1%` 对象标脏）、稀疏 `unDirty` 与单遍融合 `Subspecies.cacheCounters()`；`PlotManager.cancelPlot` 严格延迟至主线程。6 号存档单路隔离实测 `check_dirty_meta_units` **`-34.2% / -44.5%`**，叠加实测 **`-36.5% ~ -47.0%`**。**强烈推荐常开**。 |
+| `swb_min_parallel_dirty_units_actors` | **脏单位并行最小人口阈值**<br>`Min Parallel Dirty Units Actors` | 整数滑块 | `1024` | `256 ~ 8192` | 存活单位总数达到此值且有 `>=2` 个脏管理器时才启用按管理器多核并行，小人口自动回退串行。默认 `1024`。 |
 
 ---
 
@@ -121,14 +125,16 @@ SmoothWorldBox 通过 `HarmonyGuard` 在 `PostInit`、首帧后 `PostStartup` �
 - **`DegradedByConflict (patches=0)`**：检测到其他 Mod 对该子路径的目标方法或伴随方法存在生效中的 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子热摘除并降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速；当外部冲突（如 `DiplomacyOverhaul` 的 `vd_perf_enabled` 软开关）关闭后，将在约 `1.5s` 内自动热恢复为 `Active`。
 - **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑（永不自动恢复），避免游戏崩溃或存档损坏。
 
-> **真实第三方大 Mod 共存实测（v0.6.0，WorldBox `0.51.2`）**：
-> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 19 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`112k–133k` 建筑）两轮叠加整帧均值 **`-34.1%`（`-7.22 ms`）**，`update_components` **`-96.8%`**。
-> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级 7 个重叠旧模块，而 **v0.6.0 新增的 3 个模块与 `DiplomacyOverhaul.Perf` 零重叠**，可协同 `Active=12` 全力加速。
-> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-11.9%`（`-2.81 ms`）**（较 v0.5.1 `-10.2%` 进一步提升），14 号小人口存档稳定 `120.0 FPS` 零负优化。
+> **真实第三方大 Mod 共存实测（v0.7.0，WorldBox `0.51.2`）**：
+> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 **22** 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`94k–114k` 建筑）两轮叠加整帧均值 **`-29.0%`（`-5.49 ms`，P95 `-9.60 ms`）**，`map_layers_draw` **`-28.8% ~ -30.1%`**，`update_components` **`-95.4% ~ -95.8%`**。
+> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级 7 个重叠旧模块，而 **v0.6.0 与 v0.7.0 新增的 6 个模块与 `DiplomacyOverhaul.Perf` 全部零重叠**，可协同 **`Active=15`** 全力加速。
+> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-19.6%`（`-5.15 ms`）**（较 v0.5.1 `-10.2%`、v0.6.0 `-11.9%` 持续大幅提升），14 号小人口存档稳定 `120.0 FPS` 零负优化。
 
 > **注（诚实淘汰与演进记录）**：
 > - `cities`（`CityManager.update`，v0.3 实证）：纯统计段仅 `0.112 ms/f`，`updateCityStatus` 每帧仅 `1.61` 个脏城市且含非线程安全随机遍历，近半为高冲突玩法 AI，故不强行并行化。
-> - `buildings_components`（`BatchBuildings.updateComponents` 跨批 `Parallel.For`，v0.5 实证）：单路隔离两轮负优化（`+10.2% / +16.0%`）并已诚实淘汰；**v0.6.0** 查明真正根因（`FULL_IDLE` 满果子 `BuildingFruitGrowth` 反复查询 `HashSet<string>.Contains("has_resources")`），改用零线程池**稀疏活跃缓存** `buildings_components_fast` 后彻底反转，在 `1536×1536` 上达成 **`-96.8%`（`-4.40 ms/f`）**、在常规 6 号存档上达成 **`-17.4% ~ -35.3%`**。
+> - `buildings_components`（`BatchBuildings.updateComponents` 跨批 `Parallel.For`，v0.5 实证）：单路隔离两轮负优化（`+10.2% / +16.0%`）并已诚实淘汰；**v0.6.0** 查明真正根因（`FULL_IDLE` 满果子 `BuildingFruitGrowth` 反复查询 `HashSet<string>.Contains("has_resources")`），改用零线程池**稀疏活跃缓存** `buildings_components_fast` 后彻底反转。
+> - `vegetation_spread_fast`（`BatchBuildings.updateSpreadPlants/Trees/Fungi`，v0.7 实证）：虽实现 `rngDiff=0, diff=0`，但 `1536×1536` 均摊仅 `0.40 ms/f` 且爆发大头为不可跳过的 `addBuilding()`，更因 `DiplomacyOverhaul` 在 `BuildingManager.canBuildFrom` 挂有永久 `Transpiler`（`Patch_BuildBiome`）导致同开时恒定触发 `DegradedByConflict`，故诚实淘汰并彻底移除。
+> - `meta_dirty_units_fast` 单线程单遍版（v0.7 初期实证）：因原版在 `dirty>=3`（63% 帧）已启用 12 核 `Parallel.ForEach`，改为单线程反而将工作塞回主线程（`+21.4% / +56.5%`）；升级为**按管理器互不重叠 `Parallel.For` + `ReferenceEquals` 快筛 + 融合 `cacheCounters`** 后成功反转至 **`-34.2% / -44.5%`**。
 
 ---
 

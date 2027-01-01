@@ -101,6 +101,15 @@
   3. 修复 `AutoBenchmarkRunner.DoPerfForceOffWait` 依赖 `_stateTimer < 0.05f` 可能在大地图卡帧时跳过切换的边界问题，改用一次性布尔 `_doPerfForceApplied`。
 - **影响范围**：SmoothWorldBox v0.6.0 三个新 Pilot、`default_config.json`（40 项）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
 
+### `DEC-014`：SmoothWorldBox v0.7.0 P0 四大核心热点实证取舍（3 留存 + 诚实淘汰 `vegetation_spread_fast`）
+- **日期**：`2027-01-02`
+- **来源**：Phase 0 零失真白箱剖析、`diff=0` 冻结快照探针、单路隔离 A/B/A（含单线程→并行反转）与全矩阵实机验收（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#13-v070-p0-四大核心热点无损深挖实证取舍与全矩阵实机验收)）
+- **决定**：
+  1. 留存 3 条 100% 严格等价、零第三方冲突的新子路径：`smooth_movement_fast`（零线程内联纯插值，跨格原样走原版以兼容 `TidesAndCities`）、`meta_dirty_units_fast`（按管理器互不重叠 `Parallel.For` + `ReferenceEquals` 快筛 + 稀疏 `unDirty` + 融合单遍 `Subspecies.cacheCounters`，含 `swb_min_parallel_dirty_units_actors` 阈值）与 `map_layers_fast`（无 mipmap 辅助图层跳过零变动上传 + 稀疏/子矩形 `SetPixels32 + Apply(false)`），共 **22** 个默认模块 / **44** 项 1:1 配置。
+  2. **诚实淘汰 `vegetation_spread_fast`**：`1536×1536` 上均摊仅 `0.40 ms/f` 且爆发大头为不可跳过的 `addBuilding()`，同时 `DiplomacyOverhaul` 对 `BuildingManager.canBuildFrom` 挂有永久 `Transpiler`（`Patch_BuildBiome`）导致同开必然降级，故不妥协守卫强留，彻底移除代码与配置。
+  3. 依据单路隔离硬门槛摒弃单线程版 `meta_dirty_units_fast`（`+56.5% / +21.4%`），升级为按管理器互不重叠并行版后达成 **`-44.5% / -34.2%`** 留存。
+- **影响范围**：SmoothWorldBox v0.7.0 三个新 Pilot、`default_config.json`（44 项）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）

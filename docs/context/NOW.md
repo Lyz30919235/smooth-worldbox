@@ -1,12 +1,28 @@
 # NOW.md — 当前状态与下一步
 
-> 最后更新：`2027-01-01`（对象：完成 SmoothWorldBox v0.6.0 P0 三大核心热点无损深挖、`diff=0` 严格等价探针、单路隔离实证留存、`1536×1536` 超大地图破案反转及全矩阵实机验收）
+> 最后更新：`2027-01-02`（对象：完成 SmoothWorldBox v0.7.0 P0 四大核心热点零失真 Phase 0 白箱剖析、`diff=0` 严格等价探针、单路隔离实证取舍、`meta_dirty_units_fast` 并行反转与全矩阵实机验收）
 
 ## 当前目标
 
-完成 **SmoothWorldBox v0.6.0** 交付收口（文档同步、40 项配置 1:1 / 隐私 / 断链核验、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.6.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
+完成 **SmoothWorldBox v0.7.0** 交付收口（文档同步、44 项配置 1:1 / 隐私 / 断链核验、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.7.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
 
 ## 已核实进展
+
+- **v0.7.0 P0 四大核心热点无损深挖与实证取舍（3 留存 + 1 诚实淘汰，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#13-v070-p0-四大核心热点无损深挖实证取舍与全矩阵实机验收)）**：
+  - **新增 3 条严格等价 `diff=0` 子路径（共 22 个默认启用模块 / 44 项 1:1 配置，均接入三阶段 `HarmonyGuard` 与 `bool __runOriginal` 短路防守）**：
+    - `smooth_movement_fast`：零线程池内联优化 `u10_checkSmoothMovement` 中 **`90.5%–91.1%`** 未跨格纯坐标插值单位，跨格单位 100% 委托原版 `Actor.updateMovement`（与 `TidesAndCities` 零冲突），6 号存档单路隔离 **`u10 -22.1% / -26.2%`**；
+    - `meta_dirty_units_fast`：单线程初版因原版 `dirty>=3` 已并行而出现 `+56.5% / +21.4%` 回归，升级为**按管理器互不重叠 `Parallel.For` + `ReferenceEquals` 1–2 脏对象快筛 + 稀疏 `unDirty` + 融合单遍 `Subspecies.cacheCounters`**（`PlotManager.cancelPlot` 延后至主线程 + 空 `kingdom` 防护）后成功反转，6 号存档单路隔离 **`units -44.5% / -34.2%`**；
+    - `map_layers_fast`：针对无 mipmap 辅助图层跳过零像素变动上传，改用稀疏单像素或子矩形 `SetPixels32 + Apply(false)`（不 Patch `MapLayer.updatePixels`），`1536×1536` 单路隔离 **`layers -24.6% / -18.5%`**、6 号存档 **`mapL -62.3% / -61.0%`**。
+  - **诚实淘汰 `vegetation_spread_fast`**：虽通过 `rngDiff=0, diff=0`，但 `1536×1536` 均摊仅 `0.40 ms/f` 且爆发大头为不可跳过的 `addBuilding()`，同时 `DiplomacyOverhaul` 对 `BuildingManager.canBuildFrom` 挂有永久 `Transpiler` 导致同开恒定降级，已彻底清除代码与配置。
+  - **冻结快照等价探针（全部 `diff=0`）**：6 号存档与 `1536×1536` 上全部 4 项（含 `BitConverter` 浮点位与 GPU `GetPixels32()` 回读及 `Randy.rand` 双随机数校验）均为 **`diff=0`**。
+  - **全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）**：
+    - **M1**（全默认 22 模块，`DO Perf=OFF`，6 号存档 3 轮，`120FPS` 共存）：`22/1/0`，整帧 **`-22.0% / -25.7% / -26.0%`**（均 **`-24.6%` / `-7.90 ms`**，P95 `-10.79 ms`）；`u10 -15.2%~-27.6%`、`units -36.5%~-47.0%`、`mapL -61.3%~-62.3%`。
+    - **M2**（14 号小人口）：**`-0.5%`**（`-0.04 ms`，`120.0 FPS` 稳定）。
+    - **M3**（`1536×1536` `tides_endless`，`2,000` 单位 / `94k–114k` 建筑，2 轮）：`22/1/0`，整帧 **`-28.8% / -29.2%`**（均 **`-29.0%` / `-5.49 ms`**，P95 `-9.60 ms`）；`layers -30.1%/-28.8%`、`bComp -95.8%/-95.4%`、`u5 -35.9%/-39.0%`、`stat -66.1%/-72.8%`。
+    - **M4**（**三方同开** `SWB + TAC + DO Perf=ON + 120FPS`，6 号存档 2 轮）：**`15/8/0`**（v0.6+v0.7 新增 6 模块与 DO 零重叠！），整帧 **`-19.4% / -19.8%`**（均 **`-19.6%` / `-5.15 ms`**）。
+    - **M5**（**三方同开**，14 号小人口）：**`0.0%`**（`8.35 ms`，`120.0 FPS` 稳定）。
+    - **合成冲突探针**：3/3 新子路径精准单子路径降级为 `DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块保持 `Active`。
+  - **离线零警告构建与部署**：版本号升至 `0.7.0`，`dotnet build -c Release --no-incremental` **`0 Warning(s), 0 Error(s)`**；同步 **44** 项配置 1:1 文档（[../USER_GUIDE.md](../USER_GUIDE.md) 与 `src/SmoothWorldBox/guide.html`）；已部署纯净 `v0.7.0` 至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`。
 
 - **v0.6.0 P0 三大核心热点无损加速与 `1536×1536` 破案反转（全部 3 条留存，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#12-v060-p0-三大核心热点无损深挖破案反转与全矩阵实机验收)）**：
   - **Phase 0 零失真白箱破案**：
