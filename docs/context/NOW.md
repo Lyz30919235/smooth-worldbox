@@ -21,7 +21,7 @@
     - **B3**（`SWB + DO Perf=ON`，14 号小人口）：`0.0%`，零负优化；
     - **C1**（**三方同开** `SWB + TAC + DO Perf=ON + 120FPS`，6 号存档 2 轮）：`9/8/0` 协同生效，整帧 **`-8.7% / -11.7%`**（均 **`-10.2%`**）；
     - **C2**（**三方同开**，14 号小人口）：`+0.1%`，零负优化。
-  - **本地部署状态**：已部署纯净 `SmoothWorldBox v0.5.1`（无临时报告与触发文件残留），并按用户偏好在 `<WORLDBOX_STEAM_DIR>/Mods/` 保留 `SmoothWorldBox`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS`、`日式中文名` 共 5 个 Mod。
+  - **本地部署状态**：已部署纯净 `SmoothWorldBox v0.5.1`（无临时报告与触发文件残留），并按用户偏好在 `<WORLDBOX_STEAM_DIR>/Mods/` 保留 `SmoothWorldBox`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod（已按用户指示移除编译失效的旧版 `日式中文名`）。
 
 - **v0.5 世界循环无损加速（`WorldTick` 4 条留存核心子路径 + 默认关闭 `FramePacing`）已完成全流程实证闭环**：
   - 在全部 v0.4 默认模块开启态下运行白箱探针并完成定向反编译，落地 `actors_fill_visible`、`fav_switcher_scan`、`meta_history_collect`、`enemies_finder_fast` 4 条严格等价核心子路径与默认关闭的 `adaptive_fps_unlock`（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#10-v05-世界循环无损深挖与诚实淘汰实证worldtick--framepacing)）；**诚实淘汰并彻底移除 `buildings_components`**（单路隔离两轮实测 `update_components +10.2% / +16.0%` 负优化）。
