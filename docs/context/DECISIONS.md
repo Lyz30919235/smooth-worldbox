@@ -110,6 +110,15 @@
   3. 依据单路隔离硬门槛摒弃单线程版 `meta_dirty_units_fast`（`+56.5% / +21.4%`），升级为按管理器互不重叠并行版后达成 **`-44.5% / -34.2%`** 留存。
 - **影响范围**：SmoothWorldBox v0.7.0 三个新 Pilot、`default_config.json`（44 项）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
 
+### `DEC-015`：SmoothWorldBox v0.8.0 P0 四大核心热点实证取舍（1 新增 + 2 升级 + 诚实淘汰 2 项）
+- **日期**：`2027-01-02`
+- **来源**：双阶段零失真 Phase 0 白箱剖析、`diff=0` / GPU `GetPixels32()` 回读探针、17 组单路隔离 A/B/A 与全矩阵实机验收（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#14-v080-p0-四大核心热点无损深挖实证取舍与全矩阵实机验收)）
+- **决定**：
+  1. 新增独立零冲突模块 **`minimap_dirty_upload`**（`WorldLayer` 稀疏/子矩形 `SetPixels32 + Apply(false)`，不将 `WorldLayerEdges.redraw` 列入伴随扫描以保持 `DO Perf=ON` 协同生效），共 **23** 个默认模块 / **45** 项 1:1 配置。
+  2. 升级 2 个既有核心模块：**`map_edges_redraw`**（3×N 增量脏格直算 + 稀疏/子矩形/零变动跳过 GPU 局部上传，双模块叠加 `1536×1536` 零全量上传）与 **`meta_dirty_buildings`**（严格等价增量脏城市局部重建 + 覆盖 `Building.addBook` 等全部标脏入口 + Wild 连续大块并行与容量预扩容）。
+  3. **诚实淘汰 `actor_post_jobs_fast` 与 `world_beh_fast`**：二者虽均通过 `diff=0` 与 `rngDiff=0`，但单路隔离实测均为稳定负优化（`actor_post_jobs_fast` 6 号图 `+19.6% / +20.7%`；`world_beh_fast` 去除与 NML 冲突的 `MapBox.clearWorld` 后在 `1536×1536` `+12.4% / +23.0%`、6 号图 `+20.4% / +23.0%`、14 号图 `+9.8%`），彻底清理源码与配置。
+- **影响范围**：SmoothWorldBox v0.8.0、`default_config.json`（45 项）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）

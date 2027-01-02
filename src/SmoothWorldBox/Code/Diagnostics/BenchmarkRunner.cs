@@ -51,6 +51,7 @@ namespace SmoothWorldBox.Diagnostics
         public double AvgB3FindEnemyMs;
         public double AvgU10SmoothMoveMs;
         public double AvgMapLayersMs;
+        public double AvgWorldBehMs;
         public double AvgActorsCount;
         public double AvgBuildingsCount;
         public double UsPerActorPerTick;
@@ -91,6 +92,7 @@ namespace SmoothWorldBox.Diagnostics
         private static double _sumB3FindEnemyMs;
         private static double _sumU10SmoothMoveMs;
         private static double _sumMapLayersMs;
+        private static double _sumWorldBehMs;
         private static double _sumActorsCount;
         private static double _sumBuildingsCount;
         private static int _metricSamples;
@@ -224,6 +226,7 @@ namespace SmoothWorldBox.Diagnostics
                 _sumB3FindEnemyMs += PerfCollector.GetBenchLatestMs("b3_findEnemyTarget", "actors");
                 _sumU10SmoothMoveMs += PerfCollector.GetBenchLatestMs("u10_checkSmoothMovement", "actors");
                 _sumMapLayersMs += PerfCollector.GetBenchLatestMs("map_layers", "game_total");
+                _sumWorldBehMs += PerfCollector.GetBenchLatestMs("world_beh", "game_total");
                 _sumActorsCount += PerfCollector.GetActorCount();
                 _sumBuildingsCount += PerfCollector.GetBuildingCount();
                 _metricSamples++;
@@ -345,6 +348,7 @@ namespace SmoothWorldBox.Diagnostics
                 res.AvgB3FindEnemyMs = _sumB3FindEnemyMs / _metricSamples;
                 res.AvgU10SmoothMoveMs = _sumU10SmoothMoveMs / _metricSamples;
                 res.AvgMapLayersMs = _sumMapLayersMs / _metricSamples;
+                res.AvgWorldBehMs = _sumWorldBehMs / _metricSamples;
                 res.AvgActorsCount = _sumActorsCount / _metricSamples;
                 res.AvgBuildingsCount = _sumBuildingsCount / _metricSamples;
                 res.UsPerActorPerTick = res.AvgActorsCount > 0.5
@@ -390,6 +394,7 @@ namespace SmoothWorldBox.Diagnostics
             double baseB3 = (ResultA1.AvgB3FindEnemyMs + ResultA2.AvgB3FindEnemyMs) * 0.5;
             double baseU10 = (ResultA1.AvgU10SmoothMoveMs + ResultA2.AvgU10SmoothMoveMs) * 0.5;
             double baseML = (ResultA1.AvgMapLayersMs + ResultA2.AvgMapLayersMs) * 0.5;
+            double baseWB = (ResultA1.AvgWorldBehMs + ResultA2.AvgWorldBehMs) * 0.5;
 
             double frameDelta = baseFrame > 0.0001 ? ((ResultB.AvgFrameMs - baseFrame) / baseFrame) * 100.0 : 0.0;
             double actorsDelta = baseActors > 0.0001 ? ((ResultB.AvgActorsMs - baseActors) / baseActors) * 100.0 : 0.0;
@@ -419,6 +424,7 @@ namespace SmoothWorldBox.Diagnostics
             double b3Delta = baseB3 > 0.0001 ? ((ResultB.AvgB3FindEnemyMs - baseB3) / baseB3) * 100.0 : 0.0;
             double u10Delta = baseU10 > 0.0001 ? ((ResultB.AvgU10SmoothMoveMs - baseU10) / baseU10) * 100.0 : 0.0;
             double mlDelta = baseML > 0.0001 ? ((ResultB.AvgMapLayersMs - baseML) / baseML) * 100.0 : 0.0;
+            double wbDelta = baseWB > 0.0001 ? ((ResultB.AvgWorldBehMs - baseWB) / baseWB) * 100.0 : 0.0;
 
             double minPop = Math.Min(ResultA1.AvgActorsCount, Math.Min(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
             double maxPop = Math.Max(ResultA1.AvgActorsCount, Math.Max(ResultB.AvgActorsCount, ResultA2.AvgActorsCount));
@@ -434,8 +440,8 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"Delta RenderPrep: minimap={redrawDelta:+0.0;-0.0;0.0}% ({ResultB.AvgRedrawMiniMapMs - baseRedraw:+0.000;-0.000;0.000}ms/f), layers={layersDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMapLayersDrawMs - baseLayers:+0.000;-0.000;0.000}ms/f), qs={qsDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQuantumSpritesMs - baseQs:+0.000;-0.000;0.000}ms/f) | fam={qsFamDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQsFamilyIconsMs - baseQsFam:+0.000;-0.000;0.000}ms/f), fav={qsFavDelta:+0.0;-0.0;0.0}% ({ResultB.AvgQsFavoriteItemsMs - baseQsFav:+0.000;-0.000;0.000}ms/f)");
             sb.AppendLine($"WorldTick [A1/B/A2]: fv={ResultA1.AvgActorsFillVisibleMs:F3}/{ResultB.AvgActorsFillVisibleMs:F3}/{ResultA2.AvgActorsFillVisibleMs:F3}, cac={ResultA1.AvgCheckAnythingChangedMs:F3}/{ResultB.AvgCheckAnythingChangedMs:F3}/{ResultA2.AvgCheckAnythingChangedMs:F3}, hist={ResultA1.AvgUpdateMetaHistoryMs:F3}/{ResultB.AvgUpdateMetaHistoryMs:F3}/{ResultA2.AvgUpdateMetaHistoryMs:F3}, bComp={ResultA1.AvgBldUpdateComponentsMs:F3}/{ResultB.AvgBldUpdateComponentsMs:F3}/{ResultA2.AvgBldUpdateComponentsMs:F3}, u5={ResultA1.AvgU5CurTileActionMs:F3}/{ResultB.AvgU5CurTileActionMs:F3}/{ResultA2.AvgU5CurTileActionMs:F3}, stat={ResultA1.AvgStatusesMs:F3}/{ResultB.AvgStatusesMs:F3}/{ResultA2.AvgStatusesMs:F3}, b3={ResultA1.AvgB3FindEnemyMs:F3}/{ResultB.AvgB3FindEnemyMs:F3}/{ResultA2.AvgB3FindEnemyMs:F3}");
             sb.AppendLine($"Delta WorldTick: fv={fvDelta:+0.0;-0.0;0.0}% ({ResultB.AvgActorsFillVisibleMs - baseFv:+0.000;-0.000;0.000}ms/f), cac={cacDelta:+0.0;-0.0;0.0}% ({ResultB.AvgCheckAnythingChangedMs - baseCac:+0.000;-0.000;0.000}ms/f), hist={histDelta:+0.0;-0.0;0.0}% ({ResultB.AvgUpdateMetaHistoryMs - baseHist:+0.000;-0.000;0.000}ms/f), bComp={bCompDelta:+0.0;-0.0;0.0}% ({ResultB.AvgBldUpdateComponentsMs - baseBComp:+0.000;-0.000;0.000}ms/f), u5={u5Delta:+0.0;-0.0;0.0}% ({ResultB.AvgU5CurTileActionMs - baseU5:+0.000;-0.000;0.000}ms/f), stat={statDelta:+0.0;-0.0;0.0}% ({ResultB.AvgStatusesMs - baseStat:+0.000;-0.000;0.000}ms/f), b3={b3Delta:+0.0;-0.0;0.0}% ({ResultB.AvgB3FindEnemyMs - baseB3:+0.000;-0.000;0.000}ms/f)");
-            sb.AppendLine($"V07 [A1/B/A2]: u10={ResultA1.AvgU10SmoothMoveMs:F3}/{ResultB.AvgU10SmoothMoveMs:F3}/{ResultA2.AvgU10SmoothMoveMs:F3}, mapL={ResultA1.AvgMapLayersMs:F3}/{ResultB.AvgMapLayersMs:F3}/{ResultA2.AvgMapLayersMs:F3}");
-            sb.AppendLine($"Delta V07: u10={u10Delta:+0.0;-0.0;0.0}% ({ResultB.AvgU10SmoothMoveMs - baseU10:+0.000;-0.000;0.000}ms/f), mapL={mlDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMapLayersMs - baseML:+0.000;-0.000;0.000}ms/f)");
+            sb.AppendLine($"V07 [A1/B/A2]: u10={ResultA1.AvgU10SmoothMoveMs:F3}/{ResultB.AvgU10SmoothMoveMs:F3}/{ResultA2.AvgU10SmoothMoveMs:F3}, mapL={ResultA1.AvgMapLayersMs:F3}/{ResultB.AvgMapLayersMs:F3}/{ResultA2.AvgMapLayersMs:F3}, worldBeh={ResultA1.AvgWorldBehMs:F3}/{ResultB.AvgWorldBehMs:F3}/{ResultA2.AvgWorldBehMs:F3}");
+            sb.AppendLine($"Delta V07: u10={u10Delta:+0.0;-0.0;0.0}% ({ResultB.AvgU10SmoothMoveMs - baseU10:+0.000;-0.000;0.000}ms/f), mapL={mlDelta:+0.0;-0.0;0.0}% ({ResultB.AvgMapLayersMs - baseML:+0.000;-0.000;0.000}ms/f), worldBeh={wbDelta:+0.0;-0.0;0.0}% ({ResultB.AvgWorldBehMs - baseWB:+0.000;-0.000;0.000}ms/f)");
             if (popDriftWarn)
             {
                 sb.AppendLine("WARNING: Population drifted >10% across phases; rely primarily on normalized us/actor metric.");
@@ -496,6 +502,7 @@ namespace SmoothWorldBox.Diagnostics
             _sumB3FindEnemyMs = 0.0;
             _sumU10SmoothMoveMs = 0.0;
             _sumMapLayersMs = 0.0;
+            _sumWorldBehMs = 0.0;
             _sumActorsCount = 0.0;
             _sumBuildingsCount = 0.0;
             _metricSamples = 0;

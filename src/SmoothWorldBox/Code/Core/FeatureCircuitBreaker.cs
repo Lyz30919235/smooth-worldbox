@@ -49,6 +49,7 @@ namespace SmoothWorldBox.Core
         public const string KeySmoothMovementFast = "smooth_movement_fast";
         public const string KeyMetaDirtyUnitsFast = "meta_dirty_units_fast";
         public const string KeyMapLayersFast = "map_layers_fast";
+        public const string KeyMinimapDirtyUpload = "minimap_dirty_upload";
         public const string KeyAdaptiveFps = "adaptive_fps_unlock";
 
         private static readonly object SyncLock = new object();

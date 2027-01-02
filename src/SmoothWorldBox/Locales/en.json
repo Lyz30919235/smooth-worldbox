@@ -73,6 +73,8 @@
   "swb_enable_qs_favorite_items Description": "Parallelize read-only favorite filtering for favorites_items without hooking Item.switchFavorite.",
   "swb_min_parallel_favorite_items": "Min Parallel Favorite Items",
   "swb_min_parallel_favorite_items Description": "Minimum item count before parallelizing favorite item visibility filtering.",
+  "swb_enable_minimap_dirty_upload": "Minimap Dirty Pixel Upload",
+  "swb_enable_minimap_dirty_upload Description": "Skips zero-diff uploads and uses sparse/sub-rect SetPixels32 with Apply(false) on WorldLayer without conflicting with DiplomacyOverhaul.",
   "swb_enable_actors_fill_visible": "Parallel Visible Actors List Build",
   "swb_enable_actors_fill_visible Description": "Two-pass lock-free parallelization of ActorManager.fillVisibleObjects with exact vanilla ordering.",
   "swb_min_parallel_visible_actors": "Min Parallel Visible Actors",

@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.7.0）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.8.0）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -41,7 +41,7 @@
 | `swb_chunk_batch_size` | **区块批处理大小**<br>`Chunk Batch Size` | 整数滑块 | `128` | `4 ~ 1024` | 仅当 `swb_enable_chunk_batches` 开启时生效，用于设置 `ParallelHelper.DEBUG_BATCH_SIZE`。默认 `128`。 |
 | `swb_enable_region_path_cache` | **区域寻路零分配缓存**<br>`RegionPath Zero-Alloc Cache` | 开关 | `true` | `true / false` | 替代原版 `RegionPathFinder` 的字符串拼接缓存键与满 `1000` 条整表清空抖动，改为 64 位整数复合键 + 有界 FIFO 淘汰，降低 GC 分配与寻路尖刺。**推荐常开**。 |
 | `swb_region_path_cache_cap` | **区域寻路缓存上限**<br>`RegionPath Cache Capacity` | 整数滑块 | `4096` | `512 ~ 16384` | 每个 `RegionPathFinder` 实例可缓存的最大区域路径条数，超出后按 FIFO 逐条淘汰。超大地图（多岛屿/多文明）可保持 `4096` 或调高至 `8192`；内存吃紧可调低至 `2048`。 |
-| `swb_enable_meta_dirty_buildings` | **元对象脏建筑并行重建**<br>`Parallel Meta Dirty Buildings` | 开关 | `true` | `true / false` | 并行加速 `CityManager.updateDirtyBuildings` 与 `WildKingdomsManager.updateDirtyBuildings`（v0.2 核心模块，实测 `check_dirty_meta_objects` 压降 **`-65% ~ -71%`**），采用只读分片并行 + 主线程确定顺序提交。若检测到其他 Mod 修改了城市/建筑归属伴随方法会自动降级。**推荐常开**。 |
+| `swb_enable_meta_dirty_buildings` | **元对象脏建筑并行重建（v0.8 增量升级）**<br>`Parallel Meta Dirty Buildings` | 开关 | `true` | `true / false` | **v0.8.0 升级为严格等价增量脏城市局部重建**（追踪 `setDirtyBuildings`、`TileZone.setCity`、`City.setKingdom`、`Building.setState/setAnimationState/kill/addBook` 等全部入口，仅重建真正标脏的 1–3 个城市，超过半数或全量标脏自动回退全量并行），并将 `WildKingdomsManager` 优化为连续大块并行与容量预扩容。6 号存档实测 `check_dirty_meta_objects` **`-61.1% ~ -77.5%`**，`1536×1536` 实测 **`-13.7% ~ -34.1%`**。若检测到其他 Mod 修改了城市/建筑归属伴随方法会自动降级。**强烈推荐常开**。 |
 | `swb_min_parallel_cities` | **并行城市最小阈值**<br>`Min Parallel Cities` | 整数滑块 | `4` | `2 ~ 32` | 当世界城市数量达到该阈值时才对 `CityManager.updateDirtyBuildings` 启用多线程并行，低于阈值自动走主线程原版路径。默认 `4`。 |
 | `swb_enable_meta_units_and_houses` | **元对象单位与住房并行检查**<br>`Parallel Meta Units & Houses` | 开关 | `true` | `true / false` | 并行加速 `MapBox.checkEventHouses`（住房引用扫描，实测 **`-40% ~ -42%`**）与 `ActorManager.prepareForMetaChecks`（元对象单位分桶，实测 **`-54% ~ -55%`**），主线程按原版顺序提交结果。**推荐常开**。 |
 | `swb_min_parallel_meta_actors` | **元对象并行最小人口阈值**<br>`Min Parallel Meta Actors` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才对住房引用和元对象单位分桶启用并行扫描；小人口存档自动回退原版串行，杜绝负优化。默认 `1024`。 |
@@ -64,13 +64,13 @@
 
 ---
 
-### 2.4 分组四：`RenderingPrep`（v0.4 渲染准备层无损加速——四条零玩法冲突独立子路径）
+### 2.4 分组四：`RenderingPrep`（v0.4–v0.8 渲染准备层无损加速——六条零玩法冲突独立子路径）
 
 > v0.4 在**完全不碰玩法 AI 与单位行为**的前提下，切入小地图与量子精灵的纯渲染准备层。4 条子路径均坚持 **100% 比特级像素/元素等价**，所有 Unity 纹理上传与精灵绘制严格保留在主线程；6 号大人口存档（`7,115–7,645` 人口，`x5` 倍速）三轮叠加实测 `redraw_mini_map` **`-60.9% ~ -68.5%`**、`map_layers_draw` **`-6.0% ~ -15.4%`**、`quantum_sprites` **`-25.3% ~ -28.8%`**，带动整帧三轮均值压降 **`-17.8%`（`-6.20 ms`）**、P95 尖刺下降 **`11.5 ms`**。
 
 | 配置 ID | 面板名称（中文 / English） | 类型 | 默认值 | 范围 | 详细说明与调优建议 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `swb_enable_map_edges_redraw` | **小地图边缘重绘加速**<br>`Minimap Edges Redraw Acceleration` | 开关 | `true` | `true / false` | 优化 `WorldLayerEdges.redraw`：当无脏区块时直接跳过空 `SetPixels32 + Apply()` GPU 上传；展开 8 邻域后的区块数达阈值时，对互不重叠的 `chunk.tiles` 并行重绘边缘像素，末尾主线程一次上传。6 号存档实测 `redraw_mini_map` 压降 **`-60.9% ~ -68.5%`**。**强烈推荐常开**。 |
+| `swb_enable_map_edges_redraw` | **小地图边缘重绘加速（v0.8 局部上传升级）**<br>`Minimap Edges Redraw Acceleration` | 开关 | `true` | `true / false` | 优化 `WorldLayerEdges.redraw`：当无脏区块时直接跳过空上传；**v0.8.0 新增 3×N 增量脏格直算路径**（脏区块与 `tiles_dirty` 严格一致且 `<=256` 格时免扫整块）以及**零变动跳过 / 稀疏单像素 / 子矩形 `SetPixels32 + Apply(false)` 局部 GPU 上传**；大范围脏区块仍保留多核并行重绘。与 `swb_enable_minimap_dirty_upload` 叠加时，6 号存档 `redraw_mini_map` **`-93.8% ~ -94.4%`**，`1536×1536` **`-75.0% ~ -75.3%`**（零次全量上传）。**强烈推荐常开**。 |
 | `swb_min_parallel_edge_chunks` | **边缘并行最小区块阈值**<br>`Min Parallel Edge Chunks` | 整数滑块 | `16` | `4 ~ 256` | 展开 8 邻域后的待重绘区块数达到此值时启用并行重绘，低于阈值走主线程串行。默认 `16`。 |
 | `swb_enable_map_unit_layer` | **小地图单位层像素并行计算**<br>`Minimap Unit Layer Parallel` | 开关 | `true` | `true / false` | 并行预计算 `UnitLayer.UpdateDirty` 中每位单位的小地图像素颜色（并在主线程预热 `MetaObject._cached_color` 杜绝懒初始化竞态），最后在主线程严格按原版顺序写入 `prevTiles` 与 `pixels[]` 并上传纹理。6 号存档实测 `map_layers_draw` 压降 **`-6.0% ~ -15.4%`**。**推荐常开**。 |
 | `swb_min_parallel_unit_layer_actors` | **单位层并行最小人口阈值**<br>`Min Parallel UnitLayer Actors` | 整数滑块 | `1024` | `256 ~ 8192` | 世界总人口达到该值后才对小地图单位层像素计算启用并行，小人口存档自动回退原版串行。默认 `1024`。 |
@@ -78,7 +78,8 @@
 | `swb_min_parallel_families` | **家族图标并行最小数量**<br>`Min Parallel Families` | 整数滑块 | `256` | `64 ~ 4096` | 世界家族总数达到该值后才并行预筛可见家族，小地图自动回退原版串行。默认 `256`。 |
 | `swb_enable_qs_favorite_items` | **收藏物品图标并行预筛**<br>`QuantumSprite Favorite Items Parallel Filter` | 开关 | `true` | `true / false` | 并行只读扫描 `ItemManager.list` 并筛选可见收藏物品（不 Hook `Item.switchFavorite`，兼容任意直接改 `data.favorite` 的 Mod），主线程仅绘制极少数命中物品。6 号存档实测 `favorites_items` 压降 **`-50.2% ~ -57.2%`**。**强烈推荐常开**。 |
 | `swb_min_parallel_favorite_items` | **收藏物品并行最小数量**<br>`Min Parallel Favorite Items` | 整数滑块 | `512` | `128 ~ 8192` | 世界物品总数达到该值后才并行预筛收藏物品，小地图自动回退原版串行。默认 `512`。 |
-| `swb_enable_map_layers_fast` | **辅助地图图层脏像素局部上传**<br>`Aux MapLayers Dirty Texture Upload` | 开关 | `true` | `true / false` | 针对无 mipmap 的 `PixelFlashEffects`、`LavaLayer`、`BurnedTilesLayer` 与 `FireLayer`：跳过零像素变动上传，改用稀疏单像素或子矩形 `SetPixels32 + Apply(false)` 比特级等价更新（不 Hook `MapLayer.updatePixels`，与 v0.4 模块零自冲突）。`1536×1536` 超大地图实测 `map_layers_draw` **`-28.8% ~ -30.1%`（`-0.41 ~ -0.44 ms/f`）**，6 号常规存档 `map_layers` **`-61.3% ~ -62.3%`**。**强烈推荐常开**。 |
+| `swb_enable_minimap_dirty_upload` | **小地图主层脏像素局部上传**<br>`Minimap Dirty Pixel Upload` | 开关 | `true` | `true / false` | 针对无 mipmap 的 `WorldLayer`（`MapBox.redrawMiniMap`）：跳过零像素变动上传，改用稀疏单像素（`<=64`）或子矩形（外接矩形 `<=25%`）`SetPixels32 + Apply(false)` 比特级等价更新（不将 `WorldLayerEdges.redraw` 列入伴随扫描，与 `DiplomacyOverhaul.Perf` **零冲突**）。`1536×1536` 单开 `redraw_mini_map` **`-19.9% ~ -36.3%`**，与 `map_edges_redraw` 叠加 **`-75.0% ~ -75.3%`**；6 号图 `DO Perf=ON` 共存实测 **`-40.1% ~ -41.0%`**。**强烈推荐常开**。 |
+| `swb_enable_map_layers_fast` | **辅助地图图层脏像素局部上传**<br>`Aux MapLayers Dirty Texture Upload` | 开关 | `true` | `true / false` | 针对无 mipmap 的 `PixelFlashEffects`、`LavaLayer`、`BurnedTilesLayer` 与 `FireLayer`：跳过零像素变动上传，改用稀疏单像素或子矩形 `SetPixels32 + Apply(false)` 比特级等价更新（不 Hook `MapLayer.updatePixels`，与 v0.4 模块零自冲突）。`1536×1536` 超大地图实测 `map_layers_draw` **`-26.2% ~ -32.7%`**，6 号常规存档 `map_layers` **`-58.5% ~ -60.0%`**。**强烈推荐常开**。 |
 
 ---
 
@@ -125,16 +126,18 @@ SmoothWorldBox 通过 `HarmonyGuard` 在 `PostInit`、首帧后 `PostStartup` �
 - **`DegradedByConflict (patches=0)`**：检测到其他 Mod 对该子路径的目标方法或伴随方法存在生效中的 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子热摘除并降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速；当外部冲突（如 `DiplomacyOverhaul` 的 `vd_perf_enabled` 软开关）关闭后，将在约 `1.5s` 内自动热恢复为 `Active`。
 - **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑（永不自动恢复），避免游戏崩溃或存档损坏。
 
-> **真实第三方大 Mod 共存实测（v0.7.0，WorldBox `0.51.2`）**：
-> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 **22** 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`94k–114k` 建筑）两轮叠加整帧均值 **`-29.0%`（`-5.49 ms`，P95 `-9.60 ms`）**，`map_layers_draw` **`-28.8% ~ -30.1%`**，`update_components` **`-95.4% ~ -95.8%`**。
-> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级 7 个重叠旧模块，而 **v0.6.0 与 v0.7.0 新增的 6 个模块与 `DiplomacyOverhaul.Perf` 全部零重叠**，可协同 **`Active=15`** 全力加速。
-> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-19.6%`（`-5.15 ms`）**（较 v0.5.1 `-10.2%`、v0.6.0 `-11.9%` 持续大幅提升），14 号小人口存档稳定 `120.0 FPS` 零负优化。
+> **真实第三方大 Mod 共存实测（v0.8.0，WorldBox `0.51.2`）**：
+> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 **23** 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`74k–89k` 建筑）两轮叠加整帧均值 **`-45.7%`（`-9.77 ms`，`21.41 → 11.64 ms`，P95 `-13.95 ms`）**，`redraw_mini_map` **`-75.0% ~ -75.3%`**、`update_components` **`-97.8% ~ -98.0%`**。
+> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级重叠旧模块，而 **v0.6.0–v0.8.0 新增的 7 个模块（含 `minimap_dirty_upload`）与 `DiplomacyOverhaul.Perf` 全部零重叠**，可协同加速。
+> - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-19.5%`（`-5.05 ms`，P95 `-9.76 ms`）**，14 号小人口存档稳定 `120.0 FPS`（`+0.1%`）零负优化。
 
 > **注（诚实淘汰与演进记录）**：
 > - `cities`（`CityManager.update`，v0.3 实证）：纯统计段仅 `0.112 ms/f`，`updateCityStatus` 每帧仅 `1.61` 个脏城市且含非线程安全随机遍历，近半为高冲突玩法 AI，故不强行并行化。
 > - `buildings_components`（`BatchBuildings.updateComponents` 跨批 `Parallel.For`，v0.5 实证）：单路隔离两轮负优化（`+10.2% / +16.0%`）并已诚实淘汰；**v0.6.0** 查明真正根因（`FULL_IDLE` 满果子 `BuildingFruitGrowth` 反复查询 `HashSet<string>.Contains("has_resources")`），改用零线程池**稀疏活跃缓存** `buildings_components_fast` 后彻底反转。
 > - `vegetation_spread_fast`（`BatchBuildings.updateSpreadPlants/Trees/Fungi`，v0.7 实证）：虽实现 `rngDiff=0, diff=0`，但 `1536×1536` 均摊仅 `0.40 ms/f` 且爆发大头为不可跳过的 `addBuilding()`，更因 `DiplomacyOverhaul` 在 `BuildingManager.canBuildFrom` 挂有永久 `Transpiler`（`Patch_BuildBiome`）导致同开时恒定触发 `DegradedByConflict`，故诚实淘汰并彻底移除。
 > - `meta_dirty_units_fast` 单线程单遍版（v0.7 初期实证）：因原版在 `dirty>=3`（63% 帧）已启用 12 核 `Parallel.ForEach`，改为单线程反而将工作塞回主线程（`+21.4% / +56.5%`）；升级为**按管理器互不重叠 `Parallel.For` + `ReferenceEquals` 快筛 + 融合 `cacheCounters`** 后成功反转至 **`-34.2% / -44.5%`**。
+> - `actor_post_jobs_fast`（`BatchActors` 5 项零冲突 Post-jobs 内联，v0.8 实证）：`u1_checkInside` 被 `TidesAndCities` 占用、`b4_checkTaskVerifier` 被 `DiplomacyOverhaul/Isolation.cs` 挂永久 Prefix；其余 5 项虽通过 `diff=0`，但 6 号大人口两轮单路隔离均负优化（**`+19.6% / +20.7%`**，Harmony 入口 + `IsRunnable` 锁开销超过短循环收益），已诚实淘汰。
+> - `world_beh_fast`（`WorldBehaviourTilesRunner` 冰冻计数 + 并行预筛，v0.8 实证）：虽去除 `MapBox.clearWorld`（被 NML 占用）并通过 `rngDiff=0, diff=0`，但在严格等价前提下主线程随机 `ShuffleOne` 19 MB 大数组仍是核心瓶颈，两阶段 `Parallel.For` 在三场景均负优化（`1536×1536` **`+12.4% / +23.0%`**、6 号图 **`+20.4% / +23.0%`**、14 号图 **`+9.8%`**），已诚实淘汰。
 
 ---
 

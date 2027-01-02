@@ -11,7 +11,7 @@ namespace SmoothWorldBox.Pilots
 {
     public static class MetaDirtyBuildingsParallel
     {
-        private const int WildBatchSize = 1024;
+        private const int MinWildParallelBuildings = 1024;
 
         private struct DeferredKingdomCiv
         {
@@ -75,6 +75,13 @@ namespace SmoothWorldBox.Pilots
         private static List<DeferredKingdomCiv>[] _deferredPerCity = Array.Empty<List<DeferredKingdomCiv>>();
         private static WildBatchBucket[] _wildBuckets = Array.Empty<WildBatchBucket>();
 
+        private static readonly HashSet<City> DirtyCities = new HashSet<City>();
+        private static readonly List<City> DirtyCitiesScratch = new List<City>(32);
+        private static bool _cityFullDirty = true;
+
+        public static long CityIncrementalRuns;
+        public static long CityIncrementalCitiesProcessed;
+        public static long CityFullFallbackRuns;
         public static long CityParallelRuns;
         public static long CitySerialFallbacks;
         public static long CityDeferredKingdomFixes;
@@ -92,6 +99,18 @@ namespace SmoothWorldBox.Pilots
             MethodInfo cityUpdate = typeof(CityManager).GetMethod("updateDirtyBuildings", flags, null, Type.EmptyTypes, null);
             MethodInfo wildUpdate = typeof(WildKingdomsManager).GetMethod("updateDirtyBuildings", flags, null, Type.EmptyTypes, null);
 
+            MethodInfo citySetDirty = typeof(CityManager).GetMethod("setDirtyBuildings", flags, null, new[] { typeof(City) }, null);
+            MethodInfo zoneSetCity = typeof(TileZone).GetMethod("setCity", flags, null, new[] { typeof(City) }, null);
+            MethodInfo citySetKingdom = typeof(City).GetMethod("setKingdom", flags, null, new[] { typeof(Kingdom), typeof(bool) }, null);
+            MethodInfo buildingSetState = typeof(Building).GetMethod("setState", flags, null, new[] { typeof(BuildingState) }, null);
+            MethodInfo buildingSetAnimState = typeof(Building).GetMethod("setAnimationState", flags, null, new[] { typeof(BuildingAnimationState) }, null);
+            MethodInfo buildingKill = typeof(Building).GetMethod("kill", flags, null, Type.EmptyTypes, null);
+            MethodInfo buildingAddBook = typeof(Building).GetMethod("addBook", flags, null, new[] { typeof(Book) }, null);
+            MethodInfo cityAddObject = typeof(CityManager).GetMethod("addObject", flags, null, new[] { typeof(City) }, null);
+            MethodInfo cityRemoveObject = typeof(CityManager).GetMethod("removeObject", flags, null, new[] { typeof(City) }, null);
+            MethodInfo cityLoadCities = typeof(CityManager).GetMethod("loadCities", flags, null, new[] { typeof(SavedMap) }, null);
+            MethodInfo cityClear = typeof(CityManager).GetMethod("clear", hierarchyFlags, null, Type.EmptyTypes, null);
+
             MethodInfo cityBeginChecks = typeof(CityManager).GetMethod("beginChecksBuildings", flags, null, Type.EmptyTypes, null);
             MethodInfo wildBeginChecks = typeof(WildKingdomsManager).GetMethod("beginChecksBuildings", flags, null, Type.EmptyTypes, null);
             MethodInfo cityClearAll = typeof(CityManager).GetMethod("clearAllBuildingLists", flags, null, Type.EmptyTypes, null);
@@ -106,17 +125,46 @@ namespace SmoothWorldBox.Pilots
             MethodInfo kingdomListBuilding = typeof(Kingdom).GetMethod("listBuilding", flags, null, new[] { typeof(Building) }, null);
             MethodInfo kingdomClearList = typeof(Kingdom).GetMethod("clearBuildingList", flags, null, Type.EmptyTypes, null);
 
-            MethodInfo cityPrefix = typeof(MetaDirtyBuildingsParallel).GetMethod(
-                nameof(CityUpdateDirtyBuildingsPrefix),
-                BindingFlags.Static | BindingFlags.NonPublic);
-            MethodInfo wildPrefix = typeof(MetaDirtyBuildingsParallel).GetMethod(
-                nameof(WildUpdateDirtyBuildingsPrefix),
-                BindingFlags.Static | BindingFlags.NonPublic);
+            List<MethodBase> targets = new List<MethodBase>
+            {
+                cityUpdate,
+                wildUpdate,
+                citySetDirty,
+                zoneSetCity,
+                citySetKingdom,
+                buildingSetState,
+                buildingSetAnimState,
+                buildingKill,
+                buildingAddBook,
+                cityAddObject,
+                cityRemoveObject,
+                cityLoadCities
+            };
+            List<PatchSpec> specs = new List<PatchSpec>
+            {
+                new PatchSpec { Target = cityUpdate, Prefix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CityUpdateDirtyBuildingsPrefix)) },
+                new PatchSpec { Target = wildUpdate, Prefix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(WildUpdateDirtyBuildingsPrefix)) },
+                new PatchSpec { Target = citySetDirty, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CitySetDirtyPostfix)) },
+                new PatchSpec { Target = zoneSetCity, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(ZoneSetCityPostfix)) },
+                new PatchSpec { Target = citySetKingdom, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CitySetKingdomPostfix)) },
+                new PatchSpec { Target = buildingSetState, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(BuildingDirtyPostfix)) },
+                new PatchSpec { Target = buildingSetAnimState, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(BuildingDirtyPostfix)) },
+                new PatchSpec { Target = buildingKill, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(BuildingDirtyPostfix)) },
+                new PatchSpec { Target = buildingAddBook, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(BuildingDirtyPostfix)) },
+                new PatchSpec { Target = cityAddObject, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CityFullDirtyPostfix)) },
+                new PatchSpec { Target = cityRemoveObject, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CityFullDirtyPostfix)) },
+                new PatchSpec { Target = cityLoadCities, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CityFullDirtyPostfix)) }
+            };
+            if (cityClear != null && cityClear.DeclaringType == typeof(CityManager))
+            {
+                targets.Add(cityClear);
+                specs.Add(new PatchSpec { Target = cityClear, Postfix = new HarmonyMethod(typeof(MetaDirtyBuildingsParallel), nameof(CityFullDirtyPostfix)) });
+            }
 
             guard.RegisterFeaturePlan(new FeaturePatchPlan
             {
                 FeatureKey = FeatureCircuitBreaker.KeyMetaDirtyBuildings,
-                Targets = new MethodBase[] { cityUpdate, wildUpdate },
+                Targets = targets.ToArray(),
                 Companions = new MethodBase[]
                 {
                     cityBeginChecks,
@@ -133,11 +181,7 @@ namespace SmoothWorldBox.Pilots
                     kingdomListBuilding,
                     kingdomClearList
                 },
-                Specs = new[]
-                {
-                    new PatchSpec { Target = cityUpdate, Prefix = new HarmonyMethod(cityPrefix) },
-                    new PatchSpec { Target = wildUpdate, Prefix = new HarmonyMethod(wildPrefix) }
-                },
+                Specs = specs.ToArray(),
                 IsUserEnabled = () => ModSettings.EnableMetaDirtyBuildings,
                 OnHotDegraded = ClearScratch
             });
@@ -145,6 +189,9 @@ namespace SmoothWorldBox.Pilots
 
         public static void ClearScratch()
         {
+            _cityFullDirty = true;
+            DirtyCities.Clear();
+            DirtyCitiesScratch.Clear();
             for (int i = 0; i < _deferredPerCity.Length; i++)
             {
                 _deferredPerCity[i]?.Clear();
@@ -152,6 +199,202 @@ namespace SmoothWorldBox.Pilots
             for (int i = 0; i < _wildBuckets.Length; i++)
             {
                 _wildBuckets[i]?.ClearReferences();
+            }
+        }
+
+        internal static void MarkFullDirtyForTest()
+        {
+            _cityFullDirty = true;
+            DirtyCities.Clear();
+        }
+
+        internal static void MarkCityDirtyForTest(City city)
+        {
+            if (city == null) _cityFullDirty = true;
+            else DirtyCities.Add(city);
+        }
+
+        internal static void ResetDirtyTrackingAfterFullSync()
+        {
+            _cityFullDirty = false;
+            DirtyCities.Clear();
+        }
+
+        private static void CitySetDirtyPostfix(City pCity)
+        {
+            if (pCity == null)
+            {
+                _cityFullDirty = true;
+            }
+            else
+            {
+                DirtyCities.Add(pCity);
+            }
+        }
+
+        private static void ZoneSetCityPostfix(City pCity)
+        {
+            if (pCity != null)
+            {
+                DirtyCities.Add(pCity);
+            }
+        }
+
+        private static void CitySetKingdomPostfix(City __instance)
+        {
+            if (__instance != null)
+            {
+                DirtyCities.Add(__instance);
+            }
+        }
+
+        private static void CityFullDirtyPostfix()
+        {
+            _cityFullDirty = true;
+        }
+
+        private static void BuildingDirtyPostfix(Building __instance)
+        {
+            if (__instance == null || __instance.asset == null || !__instance.asset.city_building)
+            {
+                return;
+            }
+
+            City c = __instance.city;
+            if (c != null)
+            {
+                DirtyCities.Add(c);
+            }
+
+            TileZone z = __instance.current_tile?.zone;
+            if (z?.city != null)
+            {
+                DirtyCities.Add(z.city);
+            }
+
+            List<TileZone> zones = __instance.zones;
+            if (zones != null)
+            {
+                int zc = zones.Count;
+                for (int i = 0; i < zc; i++)
+                {
+                    City zCity = zones[i]?.city;
+                    if (zCity != null)
+                    {
+                        DirtyCities.Add(zCity);
+                    }
+                }
+            }
+        }
+
+        private static void RebuildSingleCitySerial(City city, ref long fixes)
+        {
+            city.clearBuildingList();
+            Kingdom kingdom = city.kingdom;
+            List<TileZone> zones = city.zones;
+            if (zones == null)
+            {
+                return;
+            }
+
+            int zoneCount = zones.Count;
+            for (int z = 0; z < zoneCount; z++)
+            {
+                TileZone zone = zones[z];
+                if (zone == null)
+                {
+                    continue;
+                }
+
+                HashSet<Building> buildingsAll = zone.buildings_all;
+                if (buildingsAll == null || buildingsAll.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (Building item in buildingsAll)
+                {
+                    if (item != null && item.asset != null && item.asset.city_building && item.isUsable())
+                    {
+                        if (item.kingdom != kingdom || !item.hasKingdom())
+                        {
+                            item.setKingdomCiv(kingdom);
+                            fixes++;
+                        }
+                        city.listBuilding(item);
+                    }
+                }
+            }
+        }
+
+        private static void RebuildCitiesParallel(List<City> targetCities, ref long fixes)
+        {
+            int count = targetCities.Count;
+            EnsureDeferredBuffers(count);
+            List<DeferredKingdomCiv>[] deferredArr = _deferredPerCity;
+
+            Parallel.For(0, count, World.world.parallel_options, i =>
+            {
+                City city = targetCities[i];
+                List<DeferredKingdomCiv> deferred = deferredArr[i];
+                deferred.Clear();
+                if (city == null)
+                {
+                    return;
+                }
+
+                city.clearBuildingList();
+                Kingdom kingdom = city.kingdom;
+                List<TileZone> zones = city.zones;
+                if (zones == null)
+                {
+                    return;
+                }
+
+                int zoneCount = zones.Count;
+                for (int z = 0; z < zoneCount; z++)
+                {
+                    TileZone zone = zones[z];
+                    if (zone == null)
+                    {
+                        continue;
+                    }
+
+                    HashSet<Building> buildingsAll = zone.buildings_all;
+                    if (buildingsAll == null || buildingsAll.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    foreach (Building item in buildingsAll)
+                    {
+                        if (item != null && item.asset != null && item.asset.city_building && item.isUsable())
+                        {
+                            if (item.kingdom != kingdom || !item.hasKingdom())
+                            {
+                                deferred.Add(new DeferredKingdomCiv
+                                {
+                                    Building = item,
+                                    Kingdom = kingdom
+                                });
+                            }
+                            city.listBuilding(item);
+                        }
+                    }
+                }
+            });
+
+            for (int i = 0; i < count; i++)
+            {
+                List<DeferredKingdomCiv> deferred = deferredArr[i];
+                int dCount = deferred.Count;
+                for (int d = 0; d < dCount; d++)
+                {
+                    DeferredKingdomCiv entry = deferred[d];
+                    entry.Building.setKingdomCiv(entry.Kingdom);
+                    fixes++;
+                }
+                deferred.Clear();
             }
         }
 
@@ -164,11 +407,16 @@ namespace SmoothWorldBox.Pilots
 
             if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
             {
+                // Ensure the first rebuild after re-enabling performs a clean full sync.
+                _cityFullDirty = true;
+                DirtyCities.Clear();
                 return true;
             }
 
             if (__instance == null || World.world == null || World.world.parallel_options == null)
             {
+                _cityFullDirty = true;
+                DirtyCities.Clear();
                 return true;
             }
 
@@ -181,84 +429,63 @@ namespace SmoothWorldBox.Pilots
 
                 List<City> cities = __instance.list;
                 int cityCount = cities.Count;
+                long t0 = Stopwatch.GetTimestamp();
+                long fixes = 0;
+
+                // Incremental dirty-city path when fewer than half of all cities are dirty.
+                if (!_cityFullDirty && DirtyCities.Count > 0 && DirtyCities.Count * 2 < cityCount)
+                {
+                    DirtyCitiesScratch.Clear();
+                    foreach (City c in DirtyCities)
+                    {
+                        if (c != null && c.isAlive())
+                        {
+                            DirtyCitiesScratch.Add(c);
+                        }
+                    }
+                    DirtyCities.Clear();
+
+                    int dirtyCount = DirtyCitiesScratch.Count;
+                    if (dirtyCount > 0)
+                    {
+                        if (dirtyCount < ModSettings.MinParallelCities)
+                        {
+                            for (int i = 0; i < dirtyCount; i++)
+                            {
+                                RebuildSingleCitySerial(DirtyCitiesScratch[i], ref fixes);
+                            }
+                        }
+                        else
+                        {
+                            RebuildCitiesParallel(DirtyCitiesScratch, ref fixes);
+                        }
+                        DirtyCitiesScratch.Clear();
+
+                        LastCityWallMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                        Interlocked.Increment(ref CityIncrementalRuns);
+                        Interlocked.Add(ref CityIncrementalCitiesProcessed, dirtyCount);
+                        if (fixes > 0)
+                        {
+                            Interlocked.Add(ref CityDeferredKingdomFixes, fixes);
+                        }
+                        return false;
+                    }
+                    // Rare case where all marked cities died before check; fall back to full rebuild.
+                }
+
+                _cityFullDirty = false;
+                DirtyCities.Clear();
+                Interlocked.Increment(ref CityFullFallbackRuns);
+
                 if (cityCount < ModSettings.MinParallelCities)
                 {
                     Interlocked.Increment(ref CitySerialFallbacks);
                     return true;
                 }
 
-                EnsureDeferredBuffers(cityCount);
-                List<DeferredKingdomCiv>[] deferredArr = _deferredPerCity;
+                RebuildCitiesParallel(cities, ref fixes);
 
-                long t0 = Stopwatch.GetTimestamp();
-
-                Parallel.For(0, cityCount, World.world.parallel_options, i =>
-                {
-                    City city = cities[i];
-                    List<DeferredKingdomCiv> deferred = deferredArr[i];
-                    deferred.Clear();
-                    if (city == null)
-                    {
-                        return;
-                    }
-
-                    city.clearBuildingList();
-                    Kingdom kingdom = city.kingdom;
-                    List<TileZone> zones = city.zones;
-                    if (zones == null)
-                    {
-                        return;
-                    }
-                    int zoneCount = zones.Count;
-
-                    for (int z = 0; z < zoneCount; z++)
-                    {
-                        TileZone zone = zones[z];
-                        if (zone == null)
-                        {
-                            continue;
-                        }
-
-                        HashSet<Building> buildingsAll = zone.buildings_all;
-                        if (buildingsAll == null || buildingsAll.Count == 0)
-                        {
-                            continue;
-                        }
-
-                        foreach (Building item in buildingsAll)
-                        {
-                            if (item != null && item.asset != null && item.asset.city_building && item.isUsable())
-                            {
-                                if (item.kingdom != kingdom || !item.hasKingdom())
-                                {
-                                    deferred.Add(new DeferredKingdomCiv
-                                    {
-                                        Building = item,
-                                        Kingdom = kingdom
-                                    });
-                                }
-                                city.listBuilding(item);
-                            }
-                        }
-                    }
-                });
-
-                long fixes = 0;
-                for (int i = 0; i < cityCount; i++)
-                {
-                    List<DeferredKingdomCiv> deferred = deferredArr[i];
-                    int dCount = deferred.Count;
-                    for (int d = 0; d < dCount; d++)
-                    {
-                        DeferredKingdomCiv entry = deferred[d];
-                        entry.Building.setKingdomCiv(entry.Kingdom);
-                        fixes++;
-                    }
-                    deferred.Clear();
-                }
-
-                long t1 = Stopwatch.GetTimestamp();
-                LastCityWallMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+                LastCityWallMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                 Interlocked.Increment(ref CityParallelRuns);
                 if (fixes > 0)
                 {
@@ -301,7 +528,7 @@ namespace SmoothWorldBox.Pilots
                 // stale trailing slots if dict.Count diverges from _container._hashSet.Count.
                 List<Building> buildingsList = bm.getSimpleList();
                 int totalBuildings = buildingsList != null ? buildingsList.Count : 0;
-                if (totalBuildings < WildBatchSize)
+                if (totalBuildings < MinWildParallelBuildings)
                 {
                     Interlocked.Increment(ref WildSerialFallbacks);
                     return true;
@@ -311,20 +538,23 @@ namespace SmoothWorldBox.Pilots
 
                 __instance.clearAllBuildingLists();
 
-                int batchCount = (totalBuildings + WildBatchSize - 1) / WildBatchSize;
-                EnsureWildBuckets(batchCount);
+                int maxDegree = World.world.parallel_options.MaxDegreeOfParallelism;
+                int cores = maxDegree > 0 ? Math.Min(maxDegree, Environment.ProcessorCount) : Environment.ProcessorCount;
+                int workers = Math.Max(1, Math.Min(Math.Min(cores, 8), totalBuildings / MinWildParallelBuildings));
+                if (workers <= 1)
+                {
+                    workers = 2;
+                }
+
+                EnsureWildBuckets(workers);
                 WildBatchBucket[] buckets = _wildBuckets;
 
-                Parallel.For(0, batchCount, World.world.parallel_options, bIdx =>
+                Parallel.For(0, workers, World.world.parallel_options, w =>
                 {
-                    int beg = bIdx * WildBatchSize;
-                    int end = beg + WildBatchSize;
-                    if (end > totalBuildings)
-                    {
-                        end = totalBuildings;
-                    }
+                    int beg = (int)((long)w * totalBuildings / workers);
+                    int end = (int)((long)(w + 1) * totalBuildings / workers);
 
-                    WildBatchBucket bucket = buckets[bIdx];
+                    WildBatchBucket bucket = buckets[w];
                     bucket.Reset();
 
                     Kingdom lastKingdom = null;
@@ -333,7 +563,7 @@ namespace SmoothWorldBox.Pilots
                     for (int i = beg; i < end; i++)
                     {
                         Building b = buildingsList[i];
-                        if (b == null || !b.isAlive())
+                        if (b == null || !b._alive)
                         {
                             continue;
                         }
@@ -357,16 +587,23 @@ namespace SmoothWorldBox.Pilots
                     }
                 });
 
-                for (int bIdx = 0; bIdx < batchCount; bIdx++)
+                for (int w = 0; w < workers; w++)
                 {
-                    WildBatchBucket bucket = buckets[bIdx];
+                    WildBatchBucket bucket = buckets[w];
                     int active = bucket.ActiveCount;
                     for (int kIdx = 0; kIdx < active; kIdx++)
                     {
                         List<Building> src = bucket.Lists[kIdx];
-                        if (src.Count > 0)
+                        int addCount = src.Count;
+                        if (addCount > 0)
                         {
-                            bucket.Kingdoms[kIdx].buildings.AddRange(src);
+                            List<Building> dest = bucket.Kingdoms[kIdx].buildings;
+                            int needed = dest.Count + addCount;
+                            if (dest.Capacity < needed)
+                            {
+                                dest.Capacity = Math.Max(needed, dest.Capacity * 2);
+                            }
+                            dest.AddRange(src);
                             src.Clear();
                         }
                         bucket.Kingdoms[kIdx] = null;
@@ -403,12 +640,12 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
-        private static void EnsureWildBuckets(int batchCount)
+        private static void EnsureWildBuckets(int workerCount)
         {
-            if (_wildBuckets.Length < batchCount)
+            if (_wildBuckets.Length < workerCount)
             {
                 int oldLen = _wildBuckets.Length;
-                int newLen = Math.Max(batchCount, Math.Max(16, oldLen * 2));
+                int newLen = Math.Max(workerCount, Math.Max(8, oldLen * 2));
                 Array.Resize(ref _wildBuckets, newLen);
                 for (int i = oldLen; i < newLen; i++)
                 {

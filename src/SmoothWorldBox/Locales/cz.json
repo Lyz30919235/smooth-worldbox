@@ -73,6 +73,8 @@
   "swb_enable_qs_favorite_items Description": "并行扫描物品表并过滤可见收藏物品，零侵入避免与改物品 Mod 冲突。",
   "swb_min_parallel_favorite_items": "收藏物品并行最小数量",
   "swb_min_parallel_favorite_items Description": "世界物品总数达到此值后才并行预筛收藏物品。",
+  "swb_enable_minimap_dirty_upload": "小地图主层脏像素局部上传",
+  "swb_enable_minimap_dirty_upload Description": "跳过零变动上传，改用稀疏单像素或子矩形 SetPixels32 + Apply(false) 更新小地图主层，与 DiplomacyOverhaul 零冲突。",
   "swb_enable_actors_fill_visible": "可见单位列表并行构建",
   "swb_enable_actors_fill_visible Description": "两阶段无锁并行构建 ActorManager 的 8 个可见单位列表，严格保持原版顺序。",
   "swb_min_parallel_visible_actors": "可见列表并行最小人口阈值",

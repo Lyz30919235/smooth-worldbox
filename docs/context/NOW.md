@@ -1,12 +1,27 @@
 # NOW.md — 当前状态与下一步
 
-> 最后更新：`2027-01-02`（对象：完成 SmoothWorldBox v0.7.0 P0 四大核心热点零失真 Phase 0 白箱剖析、`diff=0` 严格等价探针、单路隔离实证取舍、`meta_dirty_units_fast` 并行反转与全矩阵实机验收）
+> 最后更新：`2027-01-02`（对象：完成 SmoothWorldBox v0.8.0 P0 四大核心热点双阶段零失真 Phase 0 白箱剖析、`diff=0` / GPU 回读等价探针、单路隔离实证取舍与全矩阵实机验收）
 
 ## 当前目标
 
-完成 **SmoothWorldBox v0.7.0** 交付收口（文档同步、44 项配置 1:1 / 隐私 / 断链核验、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.7.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
+完成 **SmoothWorldBox v0.8.0** 交付收口（文档同步、45 项配置 1:1 / 隐私 / 断链核验、纯净零警告构建部署、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.8.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
 
 ## 已核实进展
+
+- **v0.8.0 P0 四大核心热点无损深挖与实证取舍（1 新增 + 2 升级 + 2 诚实淘汰，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#14-v080-p0-四大核心热点无损深挖实证取舍与全矩阵实机验收)）**：
+  - **新增 1 条独立模块并升级 2 条既有核心模块（共 23 个默认模块 / 45 项 1:1 配置，全部通过 `diff=0` / GPU 回读 `diff=0` 与三阶段 `HarmonyGuard`）**：
+    - `minimap_dirty_upload`（新增）：针对无 mipmap `WorldLayer`（`MapBox.redrawMiniMap`）跳过零变动上传并改用稀疏/子矩形 `SetPixels32 + Apply(false)`（不将 `WorldLayerEdges.redraw` 列入伴随扫描，与 `DiplomacyOverhaul` **零冲突**）；
+    - `map_edges_redraw`（升级）：新增 3×N 增量脏格直算路径（`tiles_dirty <= 256` 且 chunk 集合严格匹配时免扫整块）与稀疏/子矩形/零变动跳过 GPU 局部上传；叠加 `minimap_dirty_upload` 后 `1536×1536` **零全量上传**，单路压降 **`minimap -76.0% / -78.0%`**；
+    - `meta_dirty_buildings`（升级）：升级为严格等价增量脏城市局部重建（覆盖 `setDirtyBuildings`、`TileZone.setCity`、`City.setKingdom`、`Building.setState/setAnimationState/kill/addBook` 等全部入口）并将 `WildKingdomsManager` 改为连续大块并行与预扩容，6 号图单路隔离 **`obj -78.0% / -67.5%`**。
+  - **诚实淘汰 2 条候选**：`actor_post_jobs_fast`（`u1` 被 `TAC` 补丁、`b4` 被 `DO Isolation.cs` 永久 Prefix 阻塞，其余 5 项 6 号图隔离 **`+19.6% / +20.7%`** 负优化）与 `world_beh_fast`（去除被 NML 占用的 `MapBox.clearWorld` 并通过 `rngDiff=0, diff=0` 后，三场景隔离均负优化：`1536×1536` **`+12.4% / +23.0%`**、6 号图 **`+20.4% / +23.0%`**、14 号图 **`+9.8%`**），已彻底清除代码与配置。
+  - **全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）**：
+    - **M1**（全默认 23 模块，`DO Perf=OFF`，6 号存档 3 轮，`120FPS` 共存）：`23/1/0`，整帧 **`-16.9% / -32.8% / -29.6%`**（均 **`-26.4%` / `-8.96 ms`**，P95 `-12.40 ms`）；`minimap -93.8%~-94.4%`、`obj -61.1%~-77.5%`（`cityInc=879, cities=2129`）、`MetaChain -53.2%~-63.7%`。
+    - **M2**（14 号小人口）：**`-0.3%`**（`-0.03 ms`，`120.0 FPS` 稳定）。
+    - **M3**（`1536×1536` `tides_endless`，2,000 单位 / `74k–89k` 建筑，2 轮）：`23/1/0`，整帧 **`-46.2% / -45.1%`**（均 **`-45.7%` / `-9.77 ms`**，P95 `-13.95 ms`）；`minimap -75.0%/-75.3%`（`full=0`）、`bComp -97.8%/-98.0%`、`layers -26.2%/-32.7%`。
+    - **M4**（**三方同开** `SWB + TAC + DO Perf=ON + 120FPS`，6 号存档 2 轮）：`18/6/0`（`minimap_dirty_upload` 保持 `Active` 且 `minimap -40.1% / -41.0%`），整帧 **`-17.0% / -22.0%`**（均 **`-19.5%` / `-5.05 ms`**，P95 `-9.76 ms`）。
+    - **M5**（**三方同开**，14 号小人口）：`16/8/0`，**`+0.1%`**（`120.0 FPS` 稳定）。
+    - **合成冲突探针**：给 `MapBox.updateDirtyTile` 注入空 Postfix 后精准单子路径降级：`Active=23/1/0 → 22/2/0`（仅 `minimap_dirty_upload: DegradedByConflict (patches=0, trips=0)`）。
+  - **离线零警告构建与部署**：版本号升至 `0.8.0`，`dotnet build -c Release --no-incremental` **`0 Warning(s), 0 Error(s)`**；同步 **45** 项配置 1:1 文档（[../USER_GUIDE.md](../USER_GUIDE.md) 与 `src/SmoothWorldBox/guide.html`）；已部署纯净 `v0.8.0` 至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`。
 
 - **v0.7.0 P0 四大核心热点无损深挖与实证取舍（3 留存 + 1 诚实淘汰，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#13-v070-p0-四大核心热点无损深挖实证取舍与全矩阵实机验收)）**：
   - **新增 3 条严格等价 `diff=0` 子路径（共 22 个默认启用模块 / 44 项 1:1 配置，均接入三阶段 `HarmonyGuard` 与 `bool __runOriginal` 短路防守）**：

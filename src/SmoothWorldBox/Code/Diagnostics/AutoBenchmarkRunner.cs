@@ -87,6 +87,8 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _metaDirtyUnitsFastOverride;
         private static bool _hasMapLayersFastOverride;
         private static bool _mapLayersFastOverride;
+        private static bool _hasMinimapDirtyUploadOverride;
+        private static bool _minimapDirtyUploadOverride;
         private static bool _hasAdaptiveFpsOverride;
         private static bool _adaptiveFpsOverride;
         private static string _generateMapSize = string.Empty;
@@ -128,6 +130,7 @@ namespace SmoothWorldBox.Diagnostics
         private static bool _origSmoothMovementFast;
         private static bool _origMetaDirtyUnitsFast;
         private static bool _origMapLayersFast;
+        private static bool _origMinimapDirtyUpload;
         private static bool _origAdaptiveFps;
 
         public static bool IsActive =>
@@ -165,6 +168,7 @@ namespace SmoothWorldBox.Diagnostics
             _hasSmoothMovementFastOverride = false;
             _hasMetaDirtyUnitsFastOverride = false;
             _hasMapLayersFastOverride = false;
+            _hasMinimapDirtyUploadOverride = false;
             _hasAdaptiveFpsOverride = false;
             _generateMapSize = string.Empty;
             _spawnUnits = 0;
@@ -375,6 +379,7 @@ namespace SmoothWorldBox.Diagnostics
                             _origSmoothMovementFast = ModSettings.EnableSmoothMovementFast;
                             _origMetaDirtyUnitsFast = ModSettings.EnableMetaDirtyUnitsFast;
                             _origMapLayersFast = ModSettings.EnableMapLayersFast;
+                            _origMinimapDirtyUpload = ModSettings.EnableMinimapDirtyUpload;
                             _origAdaptiveFps = ModSettings.EnableAdaptiveFps;
                             _savedUserSettings = true;
                         }
@@ -424,6 +429,8 @@ namespace SmoothWorldBox.Diagnostics
                             ModSettings.EnableMetaDirtyUnitsFast = _metaDirtyUnitsFastOverride;
                         if (_hasMapLayersFastOverride)
                             ModSettings.EnableMapLayersFast = _mapLayersFastOverride;
+                        if (_hasMinimapDirtyUploadOverride)
+                            ModSettings.EnableMinimapDirtyUpload = _minimapDirtyUploadOverride;
                         if (_hasAdaptiveFpsOverride)
                             ModSettings.EnableAdaptiveFps = _adaptiveFpsOverride;
                         SmoothWorldBoxMod.SyncPilotStates();
@@ -643,6 +650,7 @@ namespace SmoothWorldBox.Diagnostics
                 ModSettings.EnableSmoothMovementFast = _origSmoothMovementFast;
                 ModSettings.EnableMetaDirtyUnitsFast = _origMetaDirtyUnitsFast;
                 ModSettings.EnableMapLayersFast = _origMapLayersFast;
+                ModSettings.EnableMinimapDirtyUpload = _origMinimapDirtyUpload;
                 ModSettings.EnableAdaptiveFps = _origAdaptiveFps;
                 _savedUserSettings = false;
                 SmoothWorldBoxMod.SyncPilotStates();
@@ -678,7 +686,7 @@ namespace SmoothWorldBox.Diagnostics
                 {
                     sb.AppendLine($"Experiment: {_experimentLabel}");
                 }
-                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}, mapEdges={ModSettings.EnableMapEdgesRedraw}, mapUnitLayer={ModSettings.EnableMapUnitLayer}, qsFamily={ModSettings.EnableQsFamilyIcons}, qsFavItems={ModSettings.EnableQsFavoriteItems}, actorsFillVis={ModSettings.EnableActorsFillVisible}, favScan={ModSettings.EnableFavSwitcherScan}, metaHist={ModSettings.EnableMetaHistory}, enemiesFast={ModSettings.EnableEnemiesFinderFast}, tileActFast={ModSettings.EnableActorTileActionFast}, statusFast={ModSettings.EnableStatusUpdateFast}, bldCompFast={ModSettings.EnableBuildingsComponentsFast}, smoothMove={ModSettings.EnableSmoothMovementFast}, dirtyUnitsFast={ModSettings.EnableMetaDirtyUnitsFast}, mapLayersFast={ModSettings.EnableMapLayersFast}, adaptiveFps={ModSettings.EnableAdaptiveFps}");
+                sb.AppendLine($"Config Overrides: adaptive={ModSettings.EnableAdaptiveParallel}, chunkBatches={ModSettings.EnableChunkBatches}, regionCache={ModSettings.EnableRegionPathCache}, metaDirtyBuildings={ModSettings.EnableMetaDirtyBuildings}, metaUnitsAndHouses={ModSettings.EnableMetaUnitsAndHouses}, simZonesBuildings={ModSettings.EnableSimZonesBuildings}, simZonesUnits={ModSettings.EnableSimZonesUnits}, simZonesClear={ModSettings.EnableSimZonesClear}, simZonesIslands={ModSettings.EnableSimZonesIslands}, mapEdges={ModSettings.EnableMapEdgesRedraw}, mapUnitLayer={ModSettings.EnableMapUnitLayer}, qsFamily={ModSettings.EnableQsFamilyIcons}, qsFavItems={ModSettings.EnableQsFavoriteItems}, actorsFillVis={ModSettings.EnableActorsFillVisible}, favScan={ModSettings.EnableFavSwitcherScan}, metaHist={ModSettings.EnableMetaHistory}, enemiesFast={ModSettings.EnableEnemiesFinderFast}, tileActFast={ModSettings.EnableActorTileActionFast}, statusFast={ModSettings.EnableStatusUpdateFast}, bldCompFast={ModSettings.EnableBuildingsComponentsFast}, smoothMove={ModSettings.EnableSmoothMovementFast}, dirtyUnitsFast={ModSettings.EnableMetaDirtyUnitsFast}, mapLayersFast={ModSettings.EnableMapLayersFast}, minimapUp={ModSettings.EnableMinimapDirtyUpload}, adaptiveFps={ModSettings.EnableAdaptiveFps}");
                 if (ProbeLog.Length > 0)
                 {
                     sb.AppendLine("=== Dynamic Probe / Temp Map Log ===");
@@ -872,6 +880,11 @@ namespace SmoothWorldBox.Diagnostics
             {
                 _hasMapLayersFastOverride = true;
                 _mapLayersFastOverride = mlf;
+            }
+            if (TryReadBool(json, "enableMinimapDirtyUpload", out bool mdu))
+            {
+                _hasMinimapDirtyUploadOverride = true;
+                _minimapDirtyUploadOverride = mdu;
             }
             if (TryReadBool(json, "enableAdaptiveFps", out bool afps))
             {

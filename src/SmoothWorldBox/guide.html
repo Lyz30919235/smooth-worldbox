@@ -247,8 +247,8 @@
       <div class="header-row">
         <div>
           <h1>
-            <span class="zh">SmoothWorldBox v0.7.0 — 使用说明与全开关注释</span>
-            <span class="en">SmoothWorldBox v0.7.0 — User Guide &amp; Config Reference</span>
+            <span class="zh">SmoothWorldBox v0.8.0 — 使用说明与全开关注释</span>
+            <span class="en">SmoothWorldBox v0.8.0 — User Guide &amp; Config Reference</span>
           </h1>
           <p class="subtitle">
             <span class="zh">面向 WorldBox 0.51.2 + NeoModLoader · 100% 严格模拟等价 · 高 Mod 兼容性优先 · 本地离线文档</span>
@@ -438,8 +438,8 @@
             </div>
           </div>
           <p class="option-desc">
-            <span class="zh">并行重建 <code>CityManager</code> 与 <code>WildKingdomsManager</code> 的脏建筑列表（只读并行扫描 + 主线程确定顺序提交），大人口存档实测 <code>check_dirty_meta_objects</code> 降耗 <strong>65%–71%</strong>。</span>
-            <span class="en">Parallelizes <code>CityManager</code> and <code>WildKingdomsManager</code> dirty building rebuilds with deterministic main-thread commit (-65% to -71% on <code>check_dirty_meta_objects</code>).</span>
+            <span class="zh">v0.8.0 升级为<strong>严格等价增量脏城市局部重建</strong>（仅重建真正标脏的 1–3 个城市，全量/跨半数自动回退并行）并优化荒野王国连续大块并行与预扩容。6 号存档实测 <code>check_dirty_meta_objects</code> 降耗 <strong>61.1%–77.5%</strong>。</span>
+            <span class="en">Upgraded in v0.8.0 to strictly equivalent incremental dirty-city rebuild plus contiguous wild chunk parallelism (-61.1% to -77.5% on slot 6).</span>
           </p>
         </div>
 
@@ -610,8 +610,8 @@
             </div>
           </div>
           <p class="option-desc">
-            <span class="zh">优化 <code>WorldLayerEdges.redraw</code>：无脏区块时直接跳过空 GPU 纹理上传；展开 8 邻域后区块数达阈值时并行重绘互不重叠的 <code>chunk.tiles</code>，末尾主线程一次上传。实测 <code>redraw_mini_map</code> 降耗 <strong>60.9%–68.5%</strong>。</span>
-            <span class="en">Skips empty GPU texture uploads in <code>WorldLayerEdges.redraw</code> and parallelizes disjoint chunk tile redraws above threshold (-60.9% to -68.5% on <code>redraw_mini_map</code>).</span>
+            <span class="zh">优化 <code>WorldLayerEdges.redraw</code>：无脏区块时跳过空上传；v0.8.0 新增 <strong>3×N 增量脏格直算路径</strong>与<strong>零变动跳过/稀疏/子矩形 <code>SetPixels32 + Apply(false)</code> 局部 GPU 上传</strong>。叠加 <code>minimap_dirty_upload</code> 后 6 号存档 <code>redraw_mini_map</code> 降耗 <strong>93.8%–94.4%</strong>，<code>1536×1536</code> 降耗 <strong>75.0%–75.3%</strong>。</span>
+            <span class="en">Skips empty uploads and adds v0.8.0 3*N incremental dirty-tile redraw plus sparse/sub-rect <code>Apply(false)</code> partial GPU upload (-93.8% to -94.4% on slot 6 with <code>minimap_dirty_upload</code>).</span>
           </p>
         </div>
 
@@ -710,6 +710,20 @@
           <p class="option-desc">
             <span class="zh">世界物品总数达到此值后才并行预筛收藏物品，低于阈值自动回退原版串行。</span>
             <span class="en">Minimum item count before parallelizing favorite item visibility filtering.</span>
+          </p>
+        </div>
+
+        <div class="option-card" data-search="swb_enable_minimap_dirty_upload minimap worldlayer dirty pixel upload 小地图 主层 脏像素 局部 上传">
+          <div class="option-head">
+            <div class="option-title"><span class="zh">小地图主层脏像素局部上传</span><span class="en">Minimap Dirty Pixel Upload</span></div>
+            <div class="badges">
+              <span class="badge id">swb_enable_minimap_dirty_upload</span>
+              <span class="badge on"><span class="zh">默认：开启 (true)</span><span class="en">Default: ON (true)</span></span>
+            </div>
+          </div>
+          <p class="option-desc">
+            <span class="zh">对无 mipmap 的 <code>WorldLayer</code> 跳过零变动上传，改用稀疏单像素或子矩形 <code>SetPixels32 + Apply(false)</code> 比特等价更新，与 <code>DiplomacyOverhaul.Perf</code> 零冲突。叠加 <code>map_edges_redraw</code> 后 6 号存档 <code>redraw_mini_map -93.8% ~ -94.4%</code>，<code>1536×1536 -75.0% ~ -75.3%</code>。</span>
+            <span class="en">Skips zero-diff uploads and uses sparse/sub-rect SetPixels32 with Apply(false) on WorldLayer without conflicting with DiplomacyOverhaul.</span>
           </p>
         </div>
 

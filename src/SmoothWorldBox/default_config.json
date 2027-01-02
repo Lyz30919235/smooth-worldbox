@@ -193,6 +193,12 @@
       "MinIntVal": 128,
       "MaxIntVal": 8192,
       "Callback": "SmoothWorldBox.Core.ModSettings:OnMinParallelFavoriteItemsChanged"
+    },
+    {
+      "Id": "swb_enable_minimap_dirty_upload",
+      "Type": "SWITCH",
+      "BoolVal": true,
+      "Callback": "SmoothWorldBox.Core.ModSettings:OnMinimapDirtyUploadChanged"
     }
   ],
   "WorldTick": [

@@ -71,6 +71,8 @@ namespace SmoothWorldBox.Core
 
         public static bool EnableMapLayersFast = true;
 
+        public static bool EnableMinimapDirtyUpload = true;
+
         public static bool EnableAdaptiveFps = false;
         public static int AdaptiveFpsTarget = 120;
 
@@ -147,6 +149,9 @@ namespace SmoothWorldBox.Core
         public static bool EffectiveMapLayersFast =>
             BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMapLayersFast) : EnableMapLayersFast;
 
+        public static bool EffectiveMinimapDirtyUpload =>
+            BenchmarkOverrideActive ? (BenchmarkPilotsEnabled && EnableMinimapDirtyUpload) : EnableMinimapDirtyUpload;
+
         public static void LoadFrom(ModConfig config)
         {
             if (config == null)
@@ -217,6 +222,7 @@ namespace SmoothWorldBox.Core
             EnableMetaDirtyUnitsFast = ReadBool(config, "WorldTick", "swb_enable_meta_dirty_units_fast", EnableMetaDirtyUnitsFast);
             MinParallelDirtyUnitsActors = ClampInt(ReadInt(config, "WorldTick", "swb_min_parallel_dirty_units_actors", MinParallelDirtyUnitsActors), 256, 8192);
             EnableMapLayersFast = ReadBool(config, "RenderingPrep", "swb_enable_map_layers_fast", EnableMapLayersFast);
+            EnableMinimapDirtyUpload = ReadBool(config, "RenderingPrep", "swb_enable_minimap_dirty_upload", EnableMinimapDirtyUpload);
 
             EnableAdaptiveFps = ReadBool(config, "FramePacing", "swb_enable_adaptive_fps", EnableAdaptiveFps);
             AdaptiveFpsTarget = ClampInt(ReadInt(config, "FramePacing", "swb_adaptive_fps_target", AdaptiveFpsTarget), 60, 240);
@@ -264,6 +270,7 @@ namespace SmoothWorldBox.Core
         public static void OnMetaDirtyUnitsFastChanged(bool value) => EnableMetaDirtyUnitsFast = value;
         public static void OnMinParallelDirtyUnitsActorsChanged(int value) => MinParallelDirtyUnitsActors = ClampInt(value, 256, 8192);
         public static void OnMapLayersFastChanged(bool value) => EnableMapLayersFast = value;
+        public static void OnMinimapDirtyUploadChanged(bool value) => EnableMinimapDirtyUpload = value;
         public static void OnAdaptiveFpsChanged(bool value) => EnableAdaptiveFps = value;
         public static void OnAdaptiveFpsTargetChanged(int value) => AdaptiveFpsTarget = ClampInt(value, 60, 240);
 

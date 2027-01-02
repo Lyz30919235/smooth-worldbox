@@ -116,6 +116,10 @@ namespace SmoothWorldBox
                 "Aux MapLayers Dirty Texture Upload",
                 "辅助地图图层脏像素局部上传");
             FeatureCircuitBreaker.Register(
+                FeatureCircuitBreaker.KeyMinimapDirtyUpload,
+                "Minimap Dirty Pixel Upload",
+                "小地图主层脏像素局部上传");
+            FeatureCircuitBreaker.Register(
                 FeatureCircuitBreaker.KeyAdaptiveFps,
                 "Adaptive Frame Rate Unlock (Opt-In)",
                 "自适应帧率解锁（可选）");
@@ -129,7 +133,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.7.0 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.8.0 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()
@@ -165,6 +169,7 @@ namespace SmoothWorldBox
             SmoothMovementFastPilot.RegisterPatches(_harmonyGuard);
             MetaDirtyUnitsFastPilot.RegisterPatches(_harmonyGuard);
             MapLayersFastPilot.RegisterPatches(_harmonyGuard);
+            MinimapDirtyUploadPilot.RegisterPatches(_harmonyGuard);
             AdaptiveFpsPilot.RegisterPatches(_harmonyGuard);
             ConfigGuideButton.Install();
             SyncPilotStates();
@@ -280,6 +285,7 @@ namespace SmoothWorldBox
             SmoothMovementFastPilot.ClearScratch();
             MetaDirtyUnitsFastPilot.ClearScratch();
             MapLayersFastPilot.ClearScratch();
+            MinimapDirtyUploadPilot.ClearScratch();
             AdaptiveFpsPilot.RestoreVanillaFrameRate();
             PerfCollector.Shutdown();
             ConfigGuideButton.Uninstall();
@@ -360,6 +366,9 @@ namespace SmoothWorldBox
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyMapLayersFast,
                 ModSettings.EnableMapLayersFast ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
+            FeatureCircuitBreaker.SetStatus(
+                FeatureCircuitBreaker.KeyMinimapDirtyUpload,
+                ModSettings.EnableMinimapDirtyUpload ? FeatureStatus.Active : FeatureStatus.DisabledByUser);
             FeatureCircuitBreaker.SetStatus(
                 FeatureCircuitBreaker.KeyAdaptiveFps,
                 ModSettings.EnableAdaptiveFps ? FeatureStatus.Active : FeatureStatus.DisabledByUser);

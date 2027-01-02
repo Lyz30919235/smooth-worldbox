@@ -555,3 +555,70 @@
 - `Actor.checkFlip` (Postfix) → 仅 `smooth_movement_fast: DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块 `Active`；
 - `SubspeciesManager.cacheCounters` (Postfix) → 仅 `meta_dirty_units_fast: DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块 `Active`；
 - `PixelFlashEffects.flashPixel` (Postfix) → 仅 `map_layers_fast: DegradedByConflict (patches=0, trips=0)`，其余 21 默认模块 `Active`。
+
+---
+
+## 14. v0.8.0 P0 四大核心热点无损深挖、实证取舍与全矩阵实机验收
+
+> 核验日期：`2027-01-02`；环境：WorldBox `0.51.2` + NeoModLoader `1.2.0.1` + Unity `2022.3.60f1`（全程保留 `SmoothWorldBox`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod 完整共存，正常图形模式、只读 + SaveGuard）。
+
+### 14.1 Phase 0 双阶段零失真白箱根因剖析（Phase A 零插桩原生 `Bench` → Phase B 粗粒度只读统计）
+
+> Phase A/B 一致性核验：6 号图 `DO Perf=OFF` 整帧 Delta `-21.4%` vs `-19.3%`、`minimap` `0.418` vs `0.467 ms/f`、`world_beh` `0.306` vs `0.324 ms/f`；`DO Perf=ON` 整帧 `-5.5%` vs `-4.1%`；`1536×1536` `minimap` `1.578` vs `1.457 ms/f`、`world_beh` `0.778` vs `0.645 ms/f`，无明显失真，全组 `trips=0`、零误降级。
+
+1. **`redraw_mini_map` / `WorldLayer` / `WorldLayerEdges`**：
+   - `1536×1536`：`mipmapCount=(1,1)`，`redrawMiniMap=1.448 ms/f`（485 次，`tiles_dirty` 中 `1-16` 占 **94.4%**、`<=64` 占 **97.1%**），`WorldLayer pixelDiff` `zero=10.7%, <=64=97.9%, avgChanged=46.2, avgBboxArea=2.87%`；**纯 GPU 全量上传占 `0.819 ms/f`**（`WorldLayer.updatePixels=0.489 ms/f` + `Edges.updatePixels=0.330 ms/f`）。
+   - 6 号图：`mipmapCount=(1,1)`，`WorldLayer pixelDiff <=64` 占 **99.0%–99.3%**（均 `13.4–13.6` 像素）；`DO Perf=OFF` 下 `redrawMiniMap=0.463 ms/f`，`DO Perf=ON` 下 `0.160 ms/f`。
+   - **方案**：新增独立零冲突模块 **`minimap_dirty_upload`**（不将 `WorldLayerEdges.redraw` 列入伴随扫描，与 `DiplomacyOverhaul.Perf` 零冲突），并升级既有 **`map_edges_redraw`**（3×N 增量脏格直算 + 零变动跳过 / 稀疏 `<=64` / 子矩形 `<=25%` `SetPixels32 + Apply(false)` 局部 GPU 上传）。
+
+2. **`meta_dirty_buildings`（增量脏城市局部重建 + Wild 大块并行）**：
+   - 6 号图 `DO Perf=OFF`：`CityManager.beginChecksBuildings=0.407 ms/f`（脏触发 `41.7%`）、`WildKingdomsManager.beginChecksBuildings=0.368 ms/f`（脏触发 `18.1%`, `avgPerDirty=1.018 ms`）、`KingdomManager=0.015 ms/f`；**每次触发平均仅 `2.81 / 32.0` 个脏城市**（`eq1=27.7%, <=2=54.2%, >50%=0.7%`，区块/建筑占比仅 **`11.1% / 11.5%`**）。
+   - 6 号图 `DO Perf=ON`：`CityManager=0.527 ms/f`、`WildKingdomsManager=0.095 ms/f`（DO 软开关跳过）。
+   - **隐式依赖排查**：定向反编译 `BookManager.cs` 查明写书仅调 `building.addBook(book); city.setStatusDirty();` 而未调 `setDirtyBuildings`，但 `City.listBuilding` 会把书 ID 缓存进 `_cached_book_ids`，故升级版显式补齐 `Building.addBook`、`TileZone.setCity`、`City.setKingdom`、`Building.setState/setAnimationState/kill` 及全量建/删/读档钩子。
+   - **方案**：升级 **`meta_dirty_buildings`** 为严格等价增量脏城市局部重建（`dirty < cityCount/2` 走增量，1–3 城直走主线程），`WildKingdomsManager` 改为按 `workers<=8` 连续等长切片 + 目标列表容量预扩容。
+
+3. **`BatchActors` 7 个高频 `c_main` Post-jobs（诚实淘汰）**：
+   - 静态扫描确认 **`Actor.u1_checkInside` 被 `TidesAndCities/Source/Frontier.cs` 补丁**、**`BatchActors.b4_checkTaskVerifier` 被 `DiplomacyOverhaul/Code/Core/Isolation.cs` 挂永久 Prefix**，直接排除。
+   - 其余 5 项零冲突方法实测空转率极高：`u4_deadCheck`（`99.90%–99.93%`）、`u6_checkFrozen`（`91.79%–91.92%`）、`u8_checkUpdateTimers`（`87.63%–87.92%`）、`b1_checkUnderForce`（`100.00%`）、`b5_checkPathMovement`（`99.47%–99.52%`, `skip=94.7%`）。
+   - **淘汰铁证**：虽通过 `diff=0`，但在 6 号大人口两轮单路隔离压测中合计 `postJobs5` 出现 **`+19.6% / +20.7%`（`+0.101 / +0.135 ms/f`）负优化**（每帧 150 次 Harmony Prefix + `IsRunnable` 锁开销超过了 Mono JIT 已内联的极短原版循环收益），彻底删除代码与配置。
+
+4. **`world_beh`（诚实淘汰）**：
+   - Phase A 原生排行：`1536×1536` 上 **`tiles_unfreeze` `0.436 ms/f`** + **`biomes` `0.264 ms/f`** + **`erosion` `0.057 ms/f`** 占总耗时 `0.749–0.796 ms/f` 的 **95%+**；6 号图上集中在 `lava`（`0.116–0.148 ms/f`）+ `tiles_unfreeze`（`0.092–0.118 ms/f`）+ `biomes`（`0.075–0.093 ms/f`）。
+   - 定向反编译查明三者共同根因：**共用 236 万元素（19 MB）数组 `WorldBehaviourTilesRunner._tiles_to_check` 逐格执行随机 `ShuffleOne` cache-miss 交换**；此外初版将 `MapBox.clearWorld` 列入 Target 被 NeoModLoader（`wbom.nml` Prefix）触发降级。
+   - **淘汰铁证**：移除 `MapBox.clearWorld` 改用 O(1) `tiles_list` 引用对比重置冰冻计数并通过 `rngDiff=0, diff=0` 后，真实激活态（`Active, patches=7, trips=0`）单路隔离三场景全部负优化（**`1536×1536`：`+12.4% / +23.0%`**、`unfreezeZeroSkip=0`；**6 号图：`+20.4% / +23.0%`**；**14 号图：`+9.8%`**），彻底删除代码与配置。
+
+### 14.2 冻结快照严格等价探针（全部 `diff=0`、`rngDiff=0`）
+
+- **6 号大人口存档（`512×512`, `7,913` 单位, `32` 城市, `24,220` 建筑）**：
+  - `TEST_MINIMAP_DIRTY_UPLOAD`: `mip=(1,1) sparse=(0,0) rect144=(0,0) zero=(0,0) edgesPar=0 diff=0`（GPU `GetPixels32()` 回读）；
+  - `TEST_META_DIRTY_BUILDINGS_INC`: `cities=32 testedInc=3 cityDiff=0 wildDiff=0 diff=0`；
+  - `TEST_ACTOR_POST_JOBS_FAST`（淘汰前核验）: `batches=6 tested=1526 u4=0 u6=0 u8=0 b1=0 b5=0 diff=0`；
+  - `TEST_WORLD_BEH_FAST`（淘汰前核验）: `unfreezeZero=0 unfreezeSynth(10)=0 biomes=0 lava=0 rngDiff=0 diff=0`。
+- **`1536×1536` 超大地图（`2,000` 单位, `93,162` 建筑，`world_beh_fast` 激活态）**：
+  - `TEST_MINIMAP_DIRTY_UPLOAD`: `diff=0`；`TEST_META_DIRTY_BUILDINGS_INC`: `diff=0`；`TEST_WORLD_BEH_FAST`: `unfreezeZero=0 unfreezeSynth(10)=0 biomes=0 lava=0 rngD=(0,0,0,0) rngDiff=0 diff=0`（初轮探针未还原邻居状态致伪 `rngDiff=2`，修正快照还原后清零）。
+
+### 14.3 单路隔离 A/B/A 实证与诚实淘汰
+
+| 候选子路径 | 6 号大人口存档（2 轮） | `1536×1536` 超大地图（2 轮） | 14 号小人口（1 轮） | 判定 |
+| :--- | :--- | :--- | :--- | :---: |
+| `minimap_dirty_upload` | `OFF`: `minimap -15.2% / +1.0%`；`ON`: **`-27.3%`** | **`minimap -19.9% / -36.3%`**（整帧 `-3.7% / -4.4%`） | `frame -0.1%` | **留存** |
+| `minimap_dirty_upload + map_edges_redraw` | （见 M1 叠加 `-94.4% / -94.4% / -93.8%`） | **`minimap -76.0% / -78.0%`**（`-1.480 / -1.314 ms/f`，整帧 `-8.5% / -7.4%`，**`full=0`**） | — | **留存** |
+| `meta_dirty_buildings`（增量升级版） | **`obj -78.0% / -67.5%`**（`MetaChain -26.2% / -34.9%`, `cityInc=519`） | `obj -9.0% / -34.8%`（`wildPar last=1.759ms`） | `frame -0.1%` | **留存** |
+| `actor_post_jobs_fast` | `postJobs5` **`+19.6% / +20.7%`**（负优化） | `postJobs5 -21.6%`（绝对值仅 `-0.034ms`） | `frame -0.3%` | **诚实淘汰** |
+| `world_beh_fast`（去冲突真实激活态） | `worldBeh` **`+20.4% / +23.0%`**（负优化） | `worldBeh` **`+12.4% / +23.0%`**（负优化） | `worldBeh +9.8%` | **诚实淘汰** |
+
+### 14.4 全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）
+
+| 组别 | 场景与 Mod 组合 | 状态（Active / Degraded / Tripped） | 整帧 A1 / B / A2 (ms) | 整帧 Delta（均值） | v0.8.0 新增/升级子项表现 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **M1** | 全默认 23 模块（`DO Perf=OFF`，6 号存档 `7,357–7,652`，3 轮，`120FPS` 共存） | `23 / 1 / 0` | R1: `26.04 / 23.07 / 29.48`<br>R2: `35.13 / 24.41 / 37.54`<br>R3: `34.34 / 24.40 / 34.98` | **`-16.9% / -32.8% / -29.6%`**<br>（均 **`-26.4%` / `-8.96 ms`**，P95 `-12.40 ms`） | `minimap`: **`-94.4% / -94.4% / -93.8%`**<br>`obj`: **`-77.5% / -72.2% / -61.1%`**（`cityInc=879, cities=2129`）<br>`MetaChain`: **`-53.2% / -63.7% / -56.7%`** |
+| **M2** | 全默认 23 模块（`DO Perf=OFF`，14 号小人口，1 轮） | `23 / 1 / 0` | — | **`-0.3%`**（`-0.03 ms`，`120.0 FPS` 稳定） | `minimap -77.1%`，零负优化 |
+| **M3** | 全默认 23 模块（`1536×1536` `tides_endless`，2,000 单位 / `74k–89k` 建筑，`DO Perf=OFF`，2 轮） | `23 / 1 / 0` | R1: `20.55 / 11.47 / 22.05`<br>R2: `21.40 / 11.81 / 21.66` | **`-46.2% / -45.1%`**<br>（均 **`-45.7%` / `-9.77 ms`**，P95 `-13.95 ms`） | `minimap`: **`-75.0% / -75.3%`**（`full=0`）<br>`bComp`: **`-97.8% / -98.0%`**<br>`layers`: **`-32.7% / -26.2%`**<br>`obj`: **`-13.7% / -34.1%`** |
+| **M4** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（6 号存档 `7,382–7,686`，2 轮） | `18 / 6 / 0`\* | R1: `26.95 / 21.83 / 25.68`<br>R2: `24.86 / 19.90 / 26.17` | **`-17.0% / -22.0%`**<br>（均 **`-19.5%` / `-5.05 ms`**，P95 `-9.76 ms`） | `minimap_dirty_upload: Active (patches=1)`<br>`minimap`: **`-40.1% / -41.0%`** |
+| **M5** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（14 号小人口 `13–31`，1 轮） | `16 / 8 / 0` | `8.36 / 8.37 / 8.36` | **`+0.1%`**（`120.0 FPS` 稳定） | `minimap_dirty_upload: Active`，零负优化 |
+
+> \* 注（如实记录观察边界）：**M4** 末态快照中 `qs_favorite_items` 与 `fav_switcher_scan` 处于 `Active`（与 v0.5.1 B1 现象一致，其余 5 个重叠旧模块精准降级）；在 **M5** 中 7 个重叠旧模块全部精准保持 `DegradedByConflict (patches=0)`，新模块 `minimap_dirty_upload` 在 M4/M5 均稳定 `Active (patches=1, trips=0)`。
+
+### 14.5 新子路径合成冲突探针
+
+- `MapBox.updateDirtyTile` (Postfix) → 注入前 `Active=23, Degraded=1, Tripped=0`；注入后 2.5s `RuntimeCheck` 精准变为 `Active=22, Degraded=2, Tripped=0`（**仅 `minimap_dirty_upload: DegradedByConflict (patches=0, trips=0)`**，其余 22 个默认模块保持 `Active`）。
