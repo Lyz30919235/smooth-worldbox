@@ -241,7 +241,7 @@ namespace SmoothWorldBox.Diagnostics
         public static string BuildReportText()
         {
             StringBuilder sb = new StringBuilder(4096);
-            sb.AppendLine("=== SmoothWorldBox v0.8.0 Diagnostic Report ===");
+            sb.AppendLine("=== SmoothWorldBox v0.9.0 Diagnostic Report ===");
             sb.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Game Version: {(string.IsNullOrEmpty(Config.versionCodeText) ? "(empty)" : Config.versionCodeText)} | Unity: {Application.unityVersion}");
             sb.AppendLine($"CPU Cores: {Environment.ProcessorCount} | ParallelOptions.MaxDegree: {(World.world?.parallel_options != null ? World.world.parallel_options.MaxDegreeOfParallelism.ToString() : "n/a")}");
@@ -289,6 +289,10 @@ namespace SmoothWorldBox.Diagnostics
             sb.AppendLine($"MetaDirtyUnitsFast: calls={Interlocked.Read(ref MetaDirtyUnitsFastPilot.FastCalls)}, zeroSkip={Interlocked.Read(ref MetaDirtyUnitsFastPilot.ZeroDirtySkips)}, par={Interlocked.Read(ref MetaDirtyUnitsFastPilot.ParallelRuns)}, ser={Interlocked.Read(ref MetaDirtyUnitsFastPilot.SerialRuns)}, mgrs={Interlocked.Read(ref MetaDirtyUnitsFastPilot.TotalDirtyMgrsProcessed)}, last={MetaDirtyUnitsFastPilot.LastWallMs:F3}ms");
             sb.AppendLine($"MapLayersFast: zeroSkip={Interlocked.Read(ref MapLayersFastPilot.ZeroChangeSkips)}, sparse={Interlocked.Read(ref MapLayersFastPilot.SparseUploads)}, rect={Interlocked.Read(ref MapLayersFastPilot.SubRectUploads)}, full={Interlocked.Read(ref MapLayersFastPilot.FullUploads)}");
             sb.AppendLine($"MinimapDirtyUpload: calls={Interlocked.Read(ref MinimapDirtyUploadPilot.Calls)}, zeroSkip={Interlocked.Read(ref MinimapDirtyUploadPilot.ZeroChangeSkips)}, sparse={Interlocked.Read(ref MinimapDirtyUploadPilot.SparseUploads)}, rect={Interlocked.Read(ref MinimapDirtyUploadPilot.SubRectUploads)}, full={Interlocked.Read(ref MinimapDirtyUploadPilot.FullUploads)}");
+            sb.AppendLine($"SimZonesClearSync: chunkPar={SimZonesClearPilot.ChunkParallelRuns}, fastSynced={SimZonesClearPilot.FastSyncedChunkClears}");
+            sb.AppendLine($"MapUnitLayerRaw: par={MapUnitLayerPilot.ParallelRuns}, serialInc={MapUnitLayerPilot.SerialIncrementalRuns}, rawUp={MapUnitLayerPilot.RawDirtyUploads}, zeroSkip={MapUnitLayerPilot.ZeroDiffSkips}, full={MapUnitLayerPilot.FullUploads}");
+            sb.AppendLine($"MapLayersFastRaw: rawSparse={MapLayersFastPilot.RawSparseUploads}, sparse={MapLayersFastPilot.SparseUploads}, subRect={MapLayersFastPilot.SubRectUploads}, zeroSkip={MapLayersFastPilot.ZeroChangeSkips}, full={MapLayersFastPilot.FullUploads}");
+            sb.AppendLine($"MetaDestroyFast: housesPar={MetaUnitsAndHousesParallel.HousesParallelRuns}, unitsDestroyFast={MetaUnitsAndHousesParallel.UnitsDestroyFastRuns}, bldgsDestroyFast={MetaUnitsAndHousesParallel.BuildingsDestroyFastRuns}");
             sb.AppendLine($"AdaptiveFps: enabled={ModSettings.EnableAdaptiveFps}, target={ModSettings.AdaptiveFpsTarget}, boosted={AdaptiveFpsPilot.IsBoosted}, applied={AdaptiveFpsPilot.CurrentAppliedFps}, ema={AdaptiveFpsPilot.EmaFrameMs:F2}ms");
 
             sb.AppendLine("--- Features & Conflict Status ---");

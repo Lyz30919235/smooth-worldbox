@@ -622,3 +622,64 @@
 ### 14.5 新子路径合成冲突探针
 
 - `MapBox.updateDirtyTile` (Postfix) → 注入前 `Active=23, Degraded=1, Tripped=0`；注入后 2.5s `RuntimeCheck` 精准变为 `Active=22, Degraded=2, Tripped=0`（**仅 `minimap_dirty_upload: DegradedByConflict (patches=0, trips=0)`**，其余 22 个默认模块保持 `Active`）。
+
+---
+
+## 15. v0.9.0 底层零锁重构、GPU 零拷贝局部写、SimZones 三联动与诚实淘汰实证
+
+> 测试日期：`2027-01-02`｜环境：WorldBox `0.51.2` + NeoModLoader `1.2.0.1` + `TidesAndCities 0.38.0` + `DiplomacyOverhaul v0.18.0` + `120FPS`（正常图形模式、只读 + SaveGuard）｜范围：全项目 **23** 个默认模块 / **45** 项 1:1 配置（**零新增冲突面**）
+
+### 15.1 Phase 0 零失真白箱剖析实证（双图粗粒度统计）
+
+1. **`map_layers_draw` 精确拆账**：
+   - 6 号大人口存档（`7,476` 单位, `23,716` 建筑, `32` 城市）：`UnitLayer` **`0.6398 ms/f`**（`avgChangedPx=2458.6`, `512×512 RGBA32 mip=1 readable=True`）；`ZoneRedraw` 仅 `0.0002 ms/f`。
+   - `1536×1536` 超大图（`2,016` 单位, `91,844` 建筑, `0` 城市）：`UnitLayer` **`0.6742 ms/f`**（`avgChangedPx=527.8` / `2,359,296` 像素放大 **4,470 倍**，`1536×1536 RGBA32 mip=1 readable=True`）；`ZoneRedraw` 仅 `0.0002 ms/f`。
+2. **`Batch<T>.prepare()` 冗余同步**：
+   - 6 号图：`Actors` `0.7544 ms/f`（`dirtyListSyncs=50,584`）、`Buildings` `0.3772 ms/f`（`dirtyListSyncs=29,174`）。
+   - `1536×1536`：`Actors` `0.1761 ms/f`（`dirtyListSyncs=25,427`）、`Buildings` `1.0799 ms/f`（`dirtyListSyncs=12,797`）。
+3. **`City.update` 细分（6 号图总 `1.2168 ms/f`）**：`updateCityStatus` `0.5336 ms/f`、`CityBehBuild` `0.3166 ms/f`、`CityBehCheckCitizenTasks` `0.0521 ms/f`（`estWasteLoops=78,062 / 169,128`）、`updateCitizens` `0.0194 ms/f`。
+4. **`MetaDirtyBuildings` 健康度**：6 号图 `incRuns=153, incCities=300, fullFallbacks=2`（98.7% 命中增量）。
+
+### 15.2 留存 5 大底层零膨胀升级与 2 项诚实淘汰
+
+**留存 5 大升级（复用既有 23 个默认模块 / 45 项配置，零新增 Harmony 冲突面）**：
+1. **底座无锁化 + `u10` 反射消除**：`FeatureCircuitBreaker` 新增槽位表 `FastRunnable[]` 与 `IsRunnableFast`/`IsDegradedOrTrippedFast`（批量替换 17 个高频 Pilot 的锁+字典查询）；`SmoothMovementFastPilot` 按 `ActorAsset` 缓存翻转模式 + 单元素热缓存彻底消除 `cf.Method` 反射，并用 `sqDist < sqDelta * 0.999f` 省去多余 `Math.Sqrt` 及内联 `checkCalibrateTargetPosition` 前置早退。
+2. **GPU `GetRawTextureData<Color32>()` 零拷贝局部写**：`MapUnitLayerPilot` 改为代际时间戳 + 零拷贝直接写 `NativeArray<Color32>` + `tex.Apply(false)` 并解除 `<1024` 单位大图回退盲区；`MapLayersFastPilot` 大散点分支同步复用零拷贝局部写。
+3. **`MetaUnitsAndHousesParallel` 分桶全并行与死引用预筛**：`checkEventHouses` 升级为 8 哈希桶无锁全并行 `residents.Clear() + 按原序 Add()`；新增去装箱并行预筛 `checkEventUnitsDestroy` 与 `checkEventBuildingsDestroy`（`lover` 双向清零保留主线程有序提交）。
+4. **`SimZones` 三联动升级**：`SimZonesClearPilot` 维护 `ChunkObjectContainer` 同步态世代标记（严格先判 `chunk.buildings_dirty`、统一使用 `chunk.id` 并清理 `_temp_tiles`/`_new_hashes`），O(1) 跳过纯建筑 chunk 与已同步 chunk 的 `kingdoms`/`_hash_kingdoms` 重建；`SimZonesUnitsPilot` 配合热缓存 + 单次 `_dict_units.TryGetValue`；`SimZonesIslandsPilot` 升级为每 worker 按岛分桶 + 主线程 `AddRange`。
+5. **`AdaptiveParallelScheduler` 瘦身**：接管 `Batch<T>.prepare()` 跳过冗余 `checkSimpleListDirty()`（保留 `checkAddRemove()` 兼容 `DiplomacyOverhaul/Perf/SimZones.cs`）；`RunManaged` 实证保留 `Parallel.ForEach(activeBatches, ...)` 以维持 358 批不均匀建筑负载的动态平衡。
+
+**诚实淘汰 2 项候选（代码与配置已彻底清除）**：
+- **`cities_fast`**：`TidesAndCities/Source/ProductionRuntime.cs:35` 对 `City.updateCityStatus` 挂有永久 `Transpiler`（Owner: `tides.cities.housing`），实机环境恒定触发 `DegradedByConflict (patches=0, trips=0)`；剩余零冲突的 `CityBehCheckCitizenTasks` 仅 `0.0521 ms/f` 不足单立模块，故彻底淘汰。
+- **`panel_stats_fast`**：`MapStats.recalcCounters` 并行版在 `1536×1536` 上因双 `Parallel.For` 屏障与 L3 争抢导致负优化（`0.553/0.448 → 0.670 ms`）；单线程版在 6 号图（`0.494/0.464 → 0.461 ms`，`-0.018 ms`）与 `1536×1536`（`0.481/0.534 → 0.465 ms`，`-0.042 ms`）均收益微弱，根因为 24k–115k 离散 `Building` 堆对象的随机 LLC Cache Miss 而非 `hasTrait` 字符串字典，故彻底淘汰。
+
+### 15.3 冻结快照等价与 GPU `GetPixels32()` 回读探针（`diff=0, rngDiff=0, pixelDiff=0, totalTrips=0`）
+
+| 探针项 | 6 号大人口存档 | `1536×1536` 超大地图 |
+| :--- | :--- | :--- |
+| `SmoothMovementFastPilot (u10)` | `checked=1460, diff=0, rngDiff=0` | `checked=412, diff=0, rngDiff=0` |
+| `MapUnitLayerPilot` GPU 回读 | `len=262144, pixelDiff=0, rawUploads=131, fullUploads=2` | `len=2359296, pixelDiff=0, rawUploads=204, fullUploads=2` |
+| `MapLayersFastPilot` GPU 回读 | `layers=4, pixelDiff=0, rawSparse=187, sparse=34, subRect=1, zeroSkips=426, full=0` | `layers=4, pixelDiff=0, rawSparse=59, sparse=251, subRect=1, zeroSkips=625, full=0` |
+| `MetaUnitsAndHousesParallel` | `houseDiff=0`（探针初版 `boatDiff=12` 核实为探针误用 `asset.id` 而非 `asset.boat_type`） | `houseDiff=0, boatDiff=0, staleDeadRefs=0` |
+| `SimZones` 同步态恒等式 | `fastChunkClears=50,902, diff=0` | `fastChunkClears=99,646, diff=0` |
+| `PanelStatsFastPilot` / `CitiesFastPilot`（淘汰前） | `Panel: diff=0, rngDiff=0`；`Cities: cities=8, statusDiff=0, taskDiff=0, rngDiff=0` | `Panel: diff=0, rngDiff=0` |
+
+### 15.4 单路隔离 A/B/A 核心结果
+
+- **`sim_zones` 三联动（6 号图）**：`simZones` **`-54.6% (-1.103 ms/f)`**（`units -64.5%`、`tiles -68.6%`、`chunks -76.6%`、`isl -62.0%`、`fastSynced=44,221`）。
+- **`meta_units_and_houses`（6 号图）**：`MetaChain` **`-21.4% (-0.947 ms/f)`**（`prep -50.5%`、`houses -29.7%`）。
+- **`map_unit_layer` 零拷贝（`1536×1536`）**：`layers` **`-11.7% (-0.224 ms/f)`**（`rawUp=138, full=2`）。
+- **`adaptive_parallel`（静态分片回退前/后对比）**：静态分片在 `1536×1536` 上使 358 批 `buildings` `+16.5%`（`0.439/0.428 → 0.505 ms`），故回退 `RunManaged` 为 `Parallel.ForEach` 并仅留存 `Batch<T>.prepare()` 去 `_simple_list` 冗余同步。
+- **`panel_stats_fast`（淘汰依据）**：并行版 `1536` `0.553/0.448 → 0.670 ms`；单线程版 6 号 `-0.018 ms`、`1536` `-0.042 ms`。
+
+### 15.5 全矩阵实机验收（M1–M5，正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）
+
+| 组别 | 场景与 Mod 组合 | 状态（Active / Degraded / Tripped） | 整帧 A1 / B / A2 (ms) | 整帧 Delta（均值） | v0.9.0 核心子项实测表现 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **M1** | 全默认 23 模块（`DO Perf=OFF`，6 号存档 `7,265–7,616`，3 轮，`120FPS` 共存） | `23 / 1 / 0` | R1: `27.07 / 22.62 / 31.35`<br>R2: `35.14 / 24.44 / 33.99`<br>R3: `33.90 / 23.78 / 35.31` | **`-22.5% / -29.3% / -31.3%`**<br>（均 **`-27.7%` / `-9.17 ms`**，P95 `-12.73 ms`） | `SimZones`: **`-70.5% / -74.7% / -74.8%`**（`chunks -76.8%~-80.3%`, `fastSynced=155,042`）<br>`MetaChain`: **`-58.0% / -60.3% / -61.7%`**（`houses -35.5%~-44.2%`, `prep -57.7%~-64.5%`）<br>`minimap`: **`-94.6% / -94.6% / -94.3%`**；`u10`: **`-18.0%~-27.0%`**；`mapL`: **`-59.2%~-61.0%`** |
+| **M2** | 全默认 23 模块（`DO Perf=OFF`，14 号小人口，1 轮） | `23 / 1 / 0` | `8.48 / 8.34 / 8.34` | **`-0.8%`**（`-0.07 ms`，`120.0 FPS` 稳定） | `minimap -71.9%`、`SimZones -16.8%`、`zeroSkip=246/2631`，零负优化 |
+| **M3** | 全默认 23 模块（`1536×1536` `tides_endless`，2,000 单位 / `85k–95k` 建筑，`DO Perf=OFF`，2 轮） | `23 / 1 / 0` | R1: `16.92 / 11.45 / 17.51`<br>R2: `16.62 / 11.49 / 16.55` | **`-33.5% / -30.7%`**<br>（均 **`-32.1%` / `-5.43 ms`**，P95 `-11.19 ms`） | `layers`: **`-42.0% / -44.4%`**（`-0.646 / -0.656 ms/f`, `rawUp=557, full=2`）<br>`SimZones`: **`-74.1% / -71.8%`**（`chunks -75.5%/-75.6%`, `fastSynced=289,923`）<br>`minimap`: **`-76.7% / -72.9%`**；`B` 绝对整帧降至 **`11.45–11.49 ms`** |
+| **M4** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（6 号存档 `7,316–7,667`，2 轮） | `19 / 6 / 0`\* | R1: `22.38 / 21.24 / 26.15`<br>R2: `26.00 / 22.39 / 31.83` | **`-12.5% / -22.6%`**<br>（均 **`-17.6%` / `-4.78 ms`**，P95 `-9.03 ms`） | `SimZones`: **`-64.3% / -65.4%`**（`chunks -77.9%/-79.6%`, `fastSynced=105,867`）<br>`MetaChain`: **`-38.2% / -40.2%`**（`houses -39.1%/-34.5%`, `prep -59.1%/-57.9%`）<br>`u10`: **`-19.6% / -24.3%`**；`mapL`: **`-58.2% / -57.8%`** |
+| **M5** | **三方同开** `SWB + TAC + DO (Perf=ON) + 120FPS`（14 号小人口，1 轮） | `16 / 8 / 0` | `8.39 / 8.35 / 8.34` | **`-0.2%`**（`120.0 FPS` 稳定） | 零负优化，`trips=0` |
+
+> \* 注：与 v0.8.0 M4 一致，M4 末态快照中 5 个重叠旧模块与 `adaptive_fps_unlock` 处于 `DegradedByConflict (patches=0, trips=0)`，M5 中 7 个重叠旧模块与 `adaptive_fps_unlock` 全部精准降级。v0.9.0 的 5 大底层升级零新增冲突面，全场景 `trips=0`。

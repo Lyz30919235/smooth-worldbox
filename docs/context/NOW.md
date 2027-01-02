@@ -1,12 +1,28 @@
 # NOW.md — 当前状态与下一步
 
-> 最后更新：`2027-01-02`（对象：完成 SmoothWorldBox v0.8.0 P0 四大核心热点双阶段零失真 Phase 0 白箱剖析、`diff=0` / GPU 回读等价探针、单路隔离实证取舍与全矩阵实机验收）
+> 最后更新：`2027-01-02`（对象：完成 SmoothWorldBox v0.9.0 底层零锁重构、GPU 零拷贝局部写、SimZones 三联动、分桶全并行、双项诚实淘汰与 M1–M5 全矩阵实机验收）
 
 ## 当前目标
 
-完成 **SmoothWorldBox v0.8.0** 交付收口（文档同步、45 项配置 1:1 / 隐私 / 断链核验、纯净零警告构建部署、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.8.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
+完成 **SmoothWorldBox v0.9.0** 交付收口（文档同步、45 项配置 1:1 / 隐私 / 断链核验、纯净零警告构建部署、Git 提交并推送至 GitHub `main`），并在本地游戏 `<WORLDBOX_STEAM_DIR>/Mods/` 保留纯净 `SmoothWorldBox v0.9.0`、`TidesAndCities`、`DiplomacyOverhaul`、`120FPS` 共 4 个有效 Mod。
 
 ## 已核实进展
+
+- **v0.9.0 方案 B 底层零膨胀深度升级与实证取舍（5 大升级留存 + 2 项诚实淘汰，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#15-v090-底层零锁重构gpu-零拷贝局部写simzones-三联动与诚实淘汰实证)）**：
+  - **复用既有 23 个默认模块 / 45 项 1:1 配置（零新增 Harmony 冲突面，全部通过 `diff=0 / rngDiff=0 / pixelDiff=0`）**：
+    - 底座 `FeatureCircuitBreaker.IsRunnableFast` 无锁槽位化 + `SmoothMovementFastPilot` 按 `ActorAsset` 缓存消除 `cf.Method` 反射 & `sqDist` 短路；
+    - `MapUnitLayerPilot` 升级为 `GetRawTextureData<Color32>()` 零拷贝局部写 + 解除 `<1024` 大图盲区，`MapLayersFastPilot` 大散点分支复用零拷贝上传；
+    - `MetaUnitsAndHousesParallel` 升级为 8 桶无锁全并行 `residents` + 去装箱并行预筛 `checkEventUnitsDestroy` / `checkEventBuildingsDestroy`；
+    - `SimZones` 三联动升级（`Clear` 同步态世代跳过 + `Units` 热缓存单次查表 + `Islands` 按岛分桶 `AddRange`）；
+    - `AdaptiveParallelScheduler` 接管 `Batch<T>.prepare()` 去冗余 `checkSimpleListDirty()`（保留 `checkAddRemove()` 与 `Parallel.ForEach` 动态平衡）。
+  - **诚实淘汰 2 项候选**：`cities_fast`（`City.updateCityStatus` 被 `TidesAndCities` `tides.cities.housing` 永久 `Transpiler` 阻塞，剩余子项仅 `0.052 ms/f`）与 `panel_stats_fast`（并行版 `1536` `0.553/0.448 → 0.670 ms` 负优化，单线程版仅 `-0.018 / -0.042 ms`，根因为离散 `Building` 堆对象 LLC Cache Miss），已彻底清除代码与配置。
+  - **M1–M5 全矩阵实机验收（正常图形模式、只读 + SaveGuard，全组 `trips=0`、零 SmoothWorldBox 异常）**：
+    - **M1**（6 号大人口 3 轮，`DO Perf=OFF`，`120FPS` 共存）：`23/1/0`，整帧 **`-22.5% / -29.3% / -31.3%`**（均 **`-27.7%` / `-9.17 ms`**，P95 `-12.73 ms`）；`SimZones -70.5%~-74.8%`、`MetaChain -58.0%~-61.7%`、`minimap -94.3%~-94.6%`、`u10 -18.0%~-27.0%`、`mapL -59.2%~-61.0%`。
+    - **M2**（14 号小人口）：`23/1/0`，**`-0.8%`**（`-0.07 ms`，`120.0 FPS` 稳定）。
+    - **M3**（`1536×1536` `tides_endless`，2,000 单位 / `85k–95k` 建筑，2 轮）：`23/1/0`，整帧 **`-33.5% / -30.7%`**（均 **`-32.1%` / `-5.43 ms`**，`B` 绝对整帧 **`11.45–11.49 ms`**，P95 `-11.19 ms`）；`layers -42.0%/-44.4%`、`SimZones -74.1%/-71.8%`、`minimap -76.7%/-72.9%`。
+    - **M4**（**三方同开** `SWB + TAC + DO Perf=ON + 120FPS`，6 号存档 2 轮）：`trips=0`，整帧 **`-12.5% / -22.6%`**（均 **`-17.6%` / `-4.78 ms`**，P95 `-9.03 ms`）；`SimZones -64.3%/-65.4%`、`MetaChain -38.2%/-40.2%`、`u10 -19.6%/-24.3%`。
+    - **M5**（**三方同开**，14 号小人口）：`16/8/0`，**`-0.2%`**（`120.0 FPS` 稳定）。
+  - **离线零警告构建与部署**：版本号升至 `0.9.0`，`dotnet build -c Release --no-incremental` **`0 Warning(s), 0 Error(s)`**；同步 **45** 项配置 1:1 文档；已部署纯净 `v0.9.0` 至 `<WORLDBOX_STEAM_DIR>/Mods/SmoothWorldBox`。
 
 - **v0.8.0 P0 四大核心热点无损深挖与实证取舍（1 新增 + 2 升级 + 2 诚实淘汰，详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#14-v080-p0-四大核心热点无损深挖实证取舍与全矩阵实机验收)）**：
   - **新增 1 条独立模块并升级 2 条既有核心模块（共 23 个默认模块 / 45 项 1:1 配置，全部通过 `diff=0` / GPU 回读 `diff=0` 与三阶段 `HarmonyGuard`）**：

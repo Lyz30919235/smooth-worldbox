@@ -12,6 +12,7 @@ namespace SmoothWorldBox.Pilots
     public static class AdaptiveParallelScheduler
     {
         private static int _lastAppliedMaxDegree = int.MinValue;
+        public static long PrepareFastCalls;
 
         public static void SyncMaxDegreeOfParallelism()
         {
@@ -22,8 +23,8 @@ namespace SmoothWorldBox.Pilots
 
             try
             {
-                bool useCustom = FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyAdaptiveParallel,
+                bool useCustom = FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotAdaptiveParallel,
                     ModSettings.EffectiveAdaptiveParallel);
                 int desired = -1;
                 if (useCustom && ModSettings.MaxParallelThreads > 0)
@@ -51,45 +52,127 @@ namespace SmoothWorldBox.Pilots
             MethodInfo buildingsMethod = typeof(JobManagerBase<BatchBuildings, Building>)
                 .GetMethod("updateBaseJobsParallel", flags, null, new[] { typeof(float) }, null);
 
-            HarmonyMethod prefix = new HarmonyMethod(typeof(AdaptiveParallelScheduler), nameof(Prefix_UpdateBaseJobsParallel));
+            MethodInfo actorsPrepare = typeof(Batch<Actor>).GetMethod("prepare", flags, null, Type.EmptyTypes, null);
+            MethodInfo buildingsPrepare = typeof(Batch<Building>).GetMethod("prepare", flags, null, Type.EmptyTypes, null);
 
-            bool sharedStub = false;
+            HarmonyMethod prefix = new HarmonyMethod(typeof(AdaptiveParallelScheduler), nameof(Prefix_UpdateBaseJobsParallel));
+            HarmonyMethod preparePrefix = new HarmonyMethod(typeof(AdaptiveParallelScheduler), nameof(Prefix_BatchPrepare));
+
+            bool sharedUpdate = false;
             if (actorsMethod != null && buildingsMethod != null)
             {
                 try
                 {
-                    sharedStub = actorsMethod.MethodHandle.GetFunctionPointer() == buildingsMethod.MethodHandle.GetFunctionPointer();
+                    sharedUpdate = actorsMethod.MethodHandle.GetFunctionPointer() == buildingsMethod.MethodHandle.GetFunctionPointer();
                 }
                 catch
                 {
-                    sharedStub = false;
+                    sharedUpdate = false;
                 }
             }
 
-            if (sharedStub)
+            bool sharedPrepare = false;
+            if (actorsPrepare != null && buildingsPrepare != null)
+            {
+                try
+                {
+                    sharedPrepare = actorsPrepare.MethodHandle.GetFunctionPointer() == buildingsPrepare.MethodHandle.GetFunctionPointer();
+                }
+                catch
+                {
+                    sharedPrepare = false;
+                }
+            }
+
+            List<MethodBase> targets = new List<MethodBase>(4);
+            List<PatchSpec> specs = new List<PatchSpec>(4);
+
+            if (actorsMethod != null)
+            {
+                targets.Add(actorsMethod);
+                specs.Add(new PatchSpec { Target = actorsMethod, Prefix = prefix });
+            }
+            if (!sharedUpdate && buildingsMethod != null)
+            {
+                targets.Add(buildingsMethod);
+                specs.Add(new PatchSpec { Target = buildingsMethod, Prefix = prefix });
+            }
+            else if (sharedUpdate)
             {
                 SmoothWorldBoxMod.LogInfo("[AdaptiveParallel] Mono generic sharing detected; patching shared updateBaseJobsParallel once.");
-                guard.RegisterFeaturePlan(new FeaturePatchPlan
-                {
-                    FeatureKey = FeatureCircuitBreaker.KeyAdaptiveParallel,
-                    Targets = new MethodBase[] { actorsMethod },
-                    Specs = new[] { new PatchSpec { Target = actorsMethod, Prefix = prefix } },
-                    IsUserEnabled = () => ModSettings.EnableAdaptiveParallel
-                });
             }
-            else
+
+            if (actorsPrepare != null)
             {
-                guard.RegisterFeaturePlan(new FeaturePatchPlan
+                targets.Add(actorsPrepare);
+                specs.Add(new PatchSpec { Target = actorsPrepare, Prefix = preparePrefix });
+            }
+            if (!sharedPrepare && buildingsPrepare != null)
+            {
+                targets.Add(buildingsPrepare);
+                specs.Add(new PatchSpec { Target = buildingsPrepare, Prefix = preparePrefix });
+            }
+            else if (sharedPrepare)
+            {
+                SmoothWorldBoxMod.LogInfo("[AdaptiveParallel] Mono generic sharing detected; patching shared Batch<T>.prepare once.");
+            }
+
+            guard.RegisterFeaturePlan(new FeaturePatchPlan
+            {
+                FeatureKey = FeatureCircuitBreaker.KeyAdaptiveParallel,
+                Targets = targets.ToArray(),
+                Specs = specs.ToArray(),
+                IsUserEnabled = () => ModSettings.EnableAdaptiveParallel
+            });
+        }
+
+        private static bool Prefix_BatchPrepare(object __instance, bool __runOriginal)
+        {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotAdaptiveParallel,
+                    ModSettings.EffectiveAdaptiveParallel))
+            {
+                return true;
+            }
+
+            try
+            {
+                // Skip redundant checkSimpleListDirty() in Batch<T>.prepare():
+                // batch jobs read getFastSimpleArray(), and getSimpleList() syncs lazily when called.
+                // MUST keep calling checkAddRemove() for DiplomacyOverhaul SimZones.cs compatibility.
+                if (__instance is Batch<Actor> ba)
                 {
-                    FeatureKey = FeatureCircuitBreaker.KeyAdaptiveParallel,
-                    Targets = new MethodBase[] { actorsMethod, buildingsMethod },
-                    Specs = new[]
+                    List<ObjectContainer<Actor>> containers = ba.containers;
+                    int c = containers.Count;
+                    for (int i = 0; i < c; i++)
                     {
-                        new PatchSpec { Target = actorsMethod, Prefix = prefix },
-                        new PatchSpec { Target = buildingsMethod, Prefix = prefix }
-                    },
-                    IsUserEnabled = () => ModSettings.EnableAdaptiveParallel
-                });
+                        containers[i].checkAddRemove();
+                    }
+                    return false;
+                }
+
+                if (__instance is Batch<Building> bb)
+                {
+                    List<ObjectContainer<Building>> containers = bb.containers;
+                    int c = containers.Count;
+                    for (int i = 0; i < c; i++)
+                    {
+                        containers[i].checkAddRemove();
+                    }
+                    return false;
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                FeatureCircuitBreaker.Trip(FeatureCircuitBreaker.KeyAdaptiveParallel, ex);
+                return true;
             }
         }
 
@@ -100,7 +183,7 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (FeatureCircuitBreaker.IsDegradedOrTripped(FeatureCircuitBreaker.KeyAdaptiveParallel))
+            if (FeatureCircuitBreaker.IsDegradedOrTrippedFast(FeatureCircuitBreaker.SlotAdaptiveParallel))
             {
                 return true;
             }
@@ -138,8 +221,8 @@ namespace SmoothWorldBox.Pilots
             manager.clearParallelResults();
             Bench.bench("update_jobs_parallel", benchId);
 
-            bool adaptiveActive = FeatureCircuitBreaker.IsRunnable(
-                FeatureCircuitBreaker.KeyAdaptiveParallel,
+            bool adaptiveActive = FeatureCircuitBreaker.IsRunnableFast(
+                FeatureCircuitBreaker.SlotAdaptiveParallel,
                 ModSettings.EffectiveAdaptiveParallel);
             bool shouldRunParallel = Config.parallel_jobs_updater
                 && (!adaptiveActive || batchCount >= ModSettings.MinParallelBatches);

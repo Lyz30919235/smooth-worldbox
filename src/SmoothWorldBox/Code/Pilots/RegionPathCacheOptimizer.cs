@@ -124,8 +124,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyRegionPathCache,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotRegionPathCache,
                     ModSettings.EffectiveRegionPathCache))
             {
                 return true;

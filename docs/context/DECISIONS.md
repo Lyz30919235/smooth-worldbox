@@ -119,6 +119,14 @@
   3. **诚实淘汰 `actor_post_jobs_fast` 与 `world_beh_fast`**：二者虽均通过 `diff=0` 与 `rngDiff=0`，但单路隔离实测均为稳定负优化（`actor_post_jobs_fast` 6 号图 `+19.6% / +20.7%`；`world_beh_fast` 去除与 NML 冲突的 `MapBox.clearWorld` 后在 `1536×1536` `+12.4% / +23.0%`、6 号图 `+20.4% / +23.0%`、14 号图 `+9.8%`），彻底清理源码与配置。
 - **影响范围**：SmoothWorldBox v0.8.0、`default_config.json`（45 项）、`Locales/`、`docs/USER_GUIDE.md`、`src/SmoothWorldBox/guide.html` 及诊断压测体系。
 
+### `DEC-016`：SmoothWorldBox v0.9.0 底层零锁重构、GPU 零拷贝局部写、SimZones 三联动与诚实淘汰（`cities_fast`、`panel_stats_fast`）
+- **日期**：`2027-01-02`
+- **来源**：Phase 0 双图白箱摸底、双图 `diff=0 / pixelDiff=0` 冻结快照探针、单路隔离 A/B/A 与 M1–M5 全矩阵验收（详见 [../research/VANILLA_PARALLEL_AUDIT.md](../research/VANILLA_PARALLEL_AUDIT.md#15-v090-底层零锁重构gpu-零拷贝局部写simzones-三联动与诚实淘汰实证)）
+- **决定**：
+  1. 留存 5 大零膨胀底层深度升级（复用既有 **23** 个默认模块 / **45** 项 1:1 配置，零新增 Harmony 冲突面）：`FeatureCircuitBreaker.IsRunnableFast` 无锁槽位 + `SmoothMovementFastPilot` 消灭 `cf.Method` 反射 & `sqDist` 短路；`MapUnitLayerPilot` / `MapLayersFastPilot` 升级 `GetRawTextureData<Color32>()` 零拷贝局部写（解除 `<1024` 大图盲区）；`MetaUnitsAndHousesParallel` 8 桶无锁全并行 `residents` + 去装箱并行死引用预筛；`SimZones` 三联动（`Clear` 同步态世代跳过 + `Units` 热缓存单次查表 + `Islands` 按岛分桶 `AddRange`）；`AdaptiveParallelScheduler` 接管 `Batch<T>.prepare()` 去冗余 `_simple_list` 同步（回退并保留 `Parallel.ForEach` 动态平衡以防 358 批不均负优化）。
+  2. **诚实淘汰 `cities_fast` 与 `panel_stats_fast`**：`City.updateCityStatus` 被 `TidesAndCities` 挂有永久 `Transpiler`（`tides.cities.housing`），剩余子项仅 `0.0521 ms/f`；`MapStats.recalcCounters` 并行版在 `1536×1536` 负优化（`0.553/0.448 → 0.670 ms`），单线程版仅 `-0.018 / -0.042 ms`（瓶颈为离散 `Building` 堆对象 LLC Cache Miss）。均彻底清除代码与配置。
+- **影响范围**：SmoothWorldBox v0.9.0 底座与既有核心 Pilot、`PerfCollector.cs`、`DiagnosticWindow.cs`、文档及打包脚本（配置键维持 **45** 项 1:1 严格集合相等）。
+
 ---
 
 ## 二、待确认建议 / 开放选项（**非已确认决定**）

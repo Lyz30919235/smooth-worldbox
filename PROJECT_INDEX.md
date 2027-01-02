@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.8.0**（在 v0.1–v0.7.0 基础上新增 `minimap_dirty_upload` 并升级 `map_edges_redraw` 增量脏像素局部上传、`meta_dirty_buildings` 增量脏城市局部重建，诚实淘汰 `actor_post_jobs_fast` 与 `world_beh_fast`，共 **23** 个默认模块 / **45** 项 1:1 配置，全矩阵实机验收 `trips=0`、零异常：6 号大人口整帧 **`-26.4%`**、`1536×1536` 超大地图 **`-45.7%`**、三方大 Mod 同开 **`-19.5%`**）。
+**SmoothWorldBox**（开源，MIT，仓库 `smooth-worldbox`）：面向 Steam 最新 **WorldBox 0.51.2 + NeoModLoader**、以**高 Mod 兼容性优先**的多核与性能优化模组。当前已完成 **v0.9.0**（在 v0.1–v0.8.0 基础上完成 5 大底层零膨胀升级：无锁熔断槽位 + `u10` 去反射、`UnitLayer`/`MapLayers` GPU 零拷贝局部写、`MetaUnitsAndHouses` 8 桶全并行与死引用预筛、`SimZones` 三联动、`Batch<T>.prepare()` 去冗余同步；诚实淘汰 `cities_fast` 与 `panel_stats_fast`，维持 **23** 个默认模块 / **45** 项 1:1 配置，M1–M5 验收 `trips=0`、零异常：6 号大人口 **`-27.7%`**、`1536×1536` 超大地图 **`-32.1%` / `11.45–11.49 ms`**、三方大 Mod 同开 **`-17.6%`**）。
 
 > **说明**：本索引是**条件路由，不是必读清单**。请仅按当前任务需要读取对应文件及具体章节。
 

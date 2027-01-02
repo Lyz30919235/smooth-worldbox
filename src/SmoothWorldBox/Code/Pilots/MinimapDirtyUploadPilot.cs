@@ -165,8 +165,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyMinimapDirtyUpload,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotMinimapDirtyUpload,
                     ModSettings.EffectiveMinimapDirtyUpload))
             {
                 return true;

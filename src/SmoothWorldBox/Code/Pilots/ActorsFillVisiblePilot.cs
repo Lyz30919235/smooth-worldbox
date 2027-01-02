@@ -143,8 +143,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyActorsFillVisible,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotActorsFillVisible,
                     ModSettings.EffectiveActorsFillVisible))
             {
                 return true;

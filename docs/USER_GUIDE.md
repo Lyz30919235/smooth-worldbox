@@ -1,4 +1,4 @@
-# SmoothWorldBox 使用说明与全开关参数注释（v0.8.0）
+# SmoothWorldBox 使用说明与全开关参数注释（v0.9.0）
 
 > 适用版本：**WorldBox `0.51.2`**（Steam）+ **NeoModLoader `1.2.0.1`**
 > 模组理念：**100% 严格模拟等价（无有损节流）** + **高 Mod 兼容性优先** + **白箱可观测与自动冲突降级**
@@ -126,9 +126,9 @@ SmoothWorldBox 通过 `HarmonyGuard` 在 `PostInit`、首帧后 `PostStartup` �
 - **`DegradedByConflict (patches=0)`**：检测到其他 Mod 对该子路径的目标方法或伴随方法存在生效中的 Harmony 补丁。SmoothWorldBox 会**仅将该条受冲突子路径原子热摘除并降级为原版主线程执行（零补丁注入）**，其余未冲突子路径不受影响、继续保持 `Active` 加速；当外部冲突（如 `DiplomacyOverhaul` 的 `vd_perf_enabled` 软开关）关闭后，将在约 `1.5s` 内自动热恢复为 `Active`。
 - **`TrippedByException`**：运行期捕获到未预期异常，该子路径已自动熔断并立即回退原版主线程逻辑（永不自动恢复），避免游戏崩溃或存档损坏。
 
-> **真实第三方大 Mod 共存实测（v0.8.0，WorldBox `0.51.2`）**：
-> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 **23** 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`74k–89k` 建筑）两轮叠加整帧均值 **`-45.7%`（`-9.77 ms`，`21.41 → 11.64 ms`，P95 `-13.95 ms`）**，`redraw_mini_map` **`-75.0% ~ -75.3%`**、`update_components` **`-97.8% ~ -98.0%`**。
-> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级重叠旧模块，而 **v0.6.0–v0.8.0 新增的 7 个模块（含 `minimap_dirty_upload`）与 `DiplomacyOverhaul.Perf` 全部零重叠**，可协同加速。
+> **真实第三方大 Mod 共存实测（v0.9.0，WorldBox `0.51.2`）**：
+> - **`TidesAndCities 0.38.0`（奔流：海权与王冠）**：与 SmoothWorldBox 全部 **23** 个默认模块零冲突；`1536×1536` 超大地图（`9,216` chunks、`85k–95k` 建筑）两轮叠加整帧均值 **`-32.1%`（`-5.43 ms`，`B` 绝对整帧 `11.45–11.49 ms`，P95 `-11.19 ms`）**，`map_layers_draw` **`-42.0% ~ -44.4%`**、`SimZones` **`-71.8% ~ -74.1%`**、`redraw_mini_map` **`-72.9% ~ -76.7%`**。
+> - **`DiplomacyOverhaul v0.18.0`（外交大修）**：开启自带 `vd_perf_enabled` 时自动精准降级重叠旧模块，而 **v0.6.0–v0.9.0 新增/升级的底层零冲突路径与 `DiplomacyOverhaul.Perf` 全部协同生效**（6 号存档三方同开均值 **`-17.6%` / `-4.78 ms`**，`SimZones -64.3% ~ -65.4%`、`MetaChain -38.2% ~ -40.2%`、`u10 -19.6% ~ -24.3%`）。
 > - **三方同开（`SmoothWorldBox + TidesAndCities + DiplomacyOverhaul + 120FPS`）**：全程 `trips=0`、零 SmoothWorldBox 异常，6 号大人口存档两轮整帧均值 **`-19.5%`（`-5.05 ms`，P95 `-9.76 ms`）**，14 号小人口存档稳定 `120.0 FPS`（`+0.1%`）零负优化。
 
 > **注（诚实淘汰与演进记录）**：

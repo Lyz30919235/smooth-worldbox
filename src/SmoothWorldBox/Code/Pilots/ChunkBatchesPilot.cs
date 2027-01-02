@@ -37,8 +37,8 @@ namespace SmoothWorldBox.Pilots
 
             try
             {
-                bool active = FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyChunkBatches,
+                bool active = FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotChunkBatches,
                     ModSettings.EffectiveChunkBatches);
 
                 bool desiredFlag = active ? true : _origChunkBatches;

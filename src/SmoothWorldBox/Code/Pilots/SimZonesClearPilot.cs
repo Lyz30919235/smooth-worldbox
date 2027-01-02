@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using HarmonyLib;
 using SmoothWorldBox.Core;
@@ -12,11 +11,18 @@ namespace SmoothWorldBox.Pilots
     /// <summary>
     /// Parallelizes the independent per-tile and per-chunk container clearing passes
     /// in SimObjectsZones.clearTileUnits and SimObjectsZones.clearChunkObjects.
+    /// Tracks ChunkObjectContainer sync generation so reset(false) skips pure-building
+    /// chunks and skips clearing/rebuilding identical kingdoms/_hash_kingdoms collections.
     /// </summary>
     public static class SimZonesClearPilot
     {
         private const BindingFlags AllInstance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private const int MinParallelChunks = 256;
+
+        // Shared sync-generation tracking with SimZonesUnitsPilot (zero extra Harmony patches).
+        internal static MapChunk[] TrackedChunksRef;
+        internal static int[] ChunkSyncGen = Array.Empty<int>();
+        internal static int CurrentSyncGen = 1;
 
         public static long TileParallelRuns;
         public static long TileSerialFallbacks;
@@ -24,6 +30,7 @@ namespace SmoothWorldBox.Pilots
 
         public static long ChunkParallelRuns;
         public static long ChunkSerialFallbacks;
+        public static long FastSyncedChunkClears;
         public static double LastChunkClearMs;
 
         public static void RegisterPatches(HarmonyGuard guard)
@@ -78,8 +85,27 @@ namespace SmoothWorldBox.Pilots
                     new PatchSpec { Target = targetClearTiles, Prefix = tilesPrefix },
                     new PatchSpec { Target = targetClearChunks, Prefix = chunksPrefix }
                 },
-                IsUserEnabled = () => ModSettings.EnableSimZonesClear
+                IsUserEnabled = () => ModSettings.EnableSimZonesClear,
+                OnHotDegraded = InvalidateChunkSync
             });
+        }
+
+        internal static void InvalidateChunkSync()
+        {
+            CurrentSyncGen++;
+            if (CurrentSyncGen == int.MaxValue || CurrentSyncGen <= 0)
+            {
+                Array.Clear(ChunkSyncGen, 0, ChunkSyncGen.Length);
+                CurrentSyncGen = 1;
+            }
+            TrackedChunksRef = null;
+        }
+
+        internal static bool IsChunkSynced(MapChunk[] chunks, int chunkId)
+        {
+            return ReferenceEquals(chunks, TrackedChunksRef)
+                && (uint)chunkId < (uint)ChunkSyncGen.Length
+                && ChunkSyncGen[chunkId] == CurrentSyncGen;
         }
 
         private static bool ClearTileUnitsPrefix(SimObjectsZones __instance, bool __runOriginal)
@@ -89,8 +115,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeySimZonesClear,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotSimZonesClear,
                     ModSettings.EffectiveSimZonesClear))
             {
                 return true;
@@ -103,7 +129,7 @@ namespace SmoothWorldBox.Pilots
                 int workers = ResolveWorkerCount(count, 512);
                 if (count < ModSettings.MinParallelClearTiles || workers <= 1)
                 {
-                    Interlocked.Increment(ref TileSerialFallbacks);
+                    TileSerialFallbacks++;
                     return true;
                 }
 
@@ -122,7 +148,7 @@ namespace SmoothWorldBox.Pilots
 
                 tiles.Clear();
                 LastTileClearMs = (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
-                Interlocked.Increment(ref TileParallelRuns);
+                TileParallelRuns++;
                 return false;
             }
             catch (Exception ex)
@@ -139,10 +165,11 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeySimZonesClear,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotSimZonesClear,
                     ModSettings.EffectiveSimZonesClear))
             {
+                InvalidateChunkSync();
                 return true;
             }
 
@@ -151,6 +178,7 @@ namespace SmoothWorldBox.Pilots
                 MapChunk[] chunks = World.world?.map_chunk_manager?.chunks;
                 if (chunks == null)
                 {
+                    InvalidateChunkSync();
                     return true;
                 }
 
@@ -163,35 +191,135 @@ namespace SmoothWorldBox.Pilots
                     ? (units < ModSettings.MinParallelClearTiles && buildings < 4096)
                     : (units < ModSettings.MinParallelClearTiles);
 
+                if (pForceClearBuildings || !ReferenceEquals(chunks, TrackedChunksRef) || ChunkSyncGen.Length < count)
+                {
+                    if (ChunkSyncGen.Length < count)
+                    {
+                        ChunkSyncGen = new int[count];
+                    }
+                    CurrentSyncGen++;
+                    if (CurrentSyncGen == int.MaxValue || CurrentSyncGen <= 0)
+                    {
+                        Array.Clear(ChunkSyncGen, 0, ChunkSyncGen.Length);
+                        CurrentSyncGen = 1;
+                    }
+                    TrackedChunksRef = chunks;
+                }
+
                 if (count < MinParallelChunks || belowThreshold || workers <= 1)
                 {
-                    Interlocked.Increment(ref ChunkSerialFallbacks);
+                    if (!pForceClearBuildings)
+                    {
+                        InvalidateChunkSync();
+                    }
+                    ChunkSerialFallbacks++;
                     return true;
                 }
 
                 long startTicks = Stopwatch.GetTimestamp();
                 ParallelOptions options = World.world.parallel_options;
+                int syncGen = CurrentSyncGen;
+                int[] syncArr = ChunkSyncGen;
 
-                Parallel.For(0, workers, options, w =>
+                if (pForceClearBuildings)
                 {
-                    int start = (int)((long)w * count / workers);
-                    int end = (int)((long)(w + 1) * count / workers);
-                    for (int i = start; i < end; i++)
+                    Parallel.For(0, workers, options, w =>
                     {
-                        MapChunk chunk = chunks[i];
-                        if (!chunk.objects.isEmpty())
+                        int start = (int)((long)w * count / workers);
+                        int end = (int)((long)(w + 1) * count / workers);
+                        for (int i = start; i < end; i++)
                         {
-                            chunk.clearObjects(pForceClearBuildings);
+                            MapChunk chunk = chunks[i];
+                            int cid = chunk.id;
+                            if (!chunk.objects.isEmpty())
+                            {
+                                chunk.clearObjects(true);
+                            }
+                            if ((uint)cid < (uint)syncArr.Length)
+                            {
+                                syncArr[cid] = 0;
+                            }
                         }
-                    }
-                });
+                    });
+                }
+                else
+                {
+                    long fastCleared = 0;
+                    Parallel.For(0, workers, options, w =>
+                    {
+                        int start = (int)((long)w * count / workers);
+                        int end = (int)((long)(w + 1) * count / workers);
+                        long localFast = 0;
+                        for (int i = start; i < end; i++)
+                        {
+                            MapChunk chunk = chunks[i];
+                            int cid = chunk.id;
+                            ChunkObjectContainer obj = chunk.objects;
+                            bool validCid = (uint)cid < (uint)syncArr.Length;
+
+                            // Must check buildings_dirty FIRST: vanilla MapChunk.clearObjects(false)
+                            // calls objects.reset(buildings_dirty) and clears _temp_tiles/_new_hashes.
+                            if (chunk.buildings_dirty)
+                            {
+                                if (!obj.isEmpty())
+                                {
+                                    chunk.clearObjects(false);
+                                }
+                                if (validCid)
+                                {
+                                    syncArr[cid] = 0;
+                                }
+                                continue;
+                            }
+
+                            if (obj._total_units == 0)
+                            {
+                                if (chunk._temp_tiles.Count > 0) chunk._temp_tiles.Clear();
+                                if (chunk._new_hashes.Count > 0) chunk._new_hashes.Clear();
+                                continue;
+                            }
+
+                            if (validCid && syncArr[cid] == syncGen)
+                            {
+                                // Mathematical identity: after first full reset(false), kingdoms & _hash_kingdoms
+                                // stay strictly equal to _dict_buildings.Keys until the next reset(true)/Dispose().
+                                foreach (List<Actor> list in obj._dict_units.Values)
+                                {
+                                    if (list.Count > 0)
+                                    {
+                                        list.Clear();
+                                    }
+                                }
+                                obj.units_all.Clear();
+                                obj._total_units = 0;
+                                if (chunk._temp_tiles.Count > 0) chunk._temp_tiles.Clear();
+                                if (chunk._new_hashes.Count > 0) chunk._new_hashes.Clear();
+                                localFast++;
+                            }
+                            else
+                            {
+                                chunk.clearObjects(false);
+                                if (validCid)
+                                {
+                                    syncArr[cid] = syncGen;
+                                }
+                            }
+                        }
+                        if (localFast > 0)
+                        {
+                            System.Threading.Interlocked.Add(ref fastCleared, localFast);
+                        }
+                    });
+                    FastSyncedChunkClears += fastCleared;
+                }
 
                 LastChunkClearMs = (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
-                Interlocked.Increment(ref ChunkParallelRuns);
+                ChunkParallelRuns++;
                 return false;
             }
             catch (Exception ex)
             {
+                InvalidateChunkSync();
                 FeatureCircuitBreaker.Trip(FeatureCircuitBreaker.KeySimZonesClear, ex);
                 return true;
             }

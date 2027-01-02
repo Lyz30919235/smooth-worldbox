@@ -6,13 +6,13 @@
 
 ## 当前状态
 
-- **已完成（v0.8.0）**：
-  - 在 v0.7.0 基线上完成 P0 四大核心热点双阶段零失真 Phase 0 白箱剖析与实证取舍，**新增 1 条独立模块并升级 2 条核心模块**（总计 **23** 个默认模块、**45** 项 1:1 配置，全部通过 `diff=0` / GPU 回读 `diff=0` 与合成冲突探针精准隔离）：新增 `minimap_dirty_upload`（`WorldLayer` 稀疏/子矩形脏像素局部上传，与 `DiplomacyOverhaul` 零冲突），升级 `map_edges_redraw`（3×N 增量脏格直算 + 局部 GPU 上传）与 `meta_dirty_buildings`（严格等价增量脏城市局部重建 + Wild 连续大块并行与预扩容）；**诚实淘汰 `actor_post_jobs_fast`（`+19.6% / +20.7%` 负优化）与 `world_beh_fast`（`+12.4% / +23.0%` 负优化且 `MapBox.clearWorld` 被 NML 占用）**。
+- **已完成（v0.9.0）**：
+  - 在 v0.8.0 基线上完成 **5 大零膨胀底层深度升级**（复用既有 **23** 个默认模块、**45** 项 1:1 配置，零新增 Harmony 冲突面，全部通过 `diff=0 / rngDiff=0 / GPU pixelDiff=0`）：底座 `FeatureCircuitBreaker.IsRunnableFast` 无锁槽位化 + `SmoothMovementFastPilot` 消灭 `cf.Method` 反射 & `sqDist` 短路；`MapUnitLayerPilot` 与 `MapLayersFastPilot` 升级 `GetRawTextureData<Color32>()` 零拷贝局部写；`MetaUnitsAndHousesParallel` 升级 8 桶无锁全并行 `residents` + 去装箱并行死引用预筛；`SimZones` 三联动（`Clear` 同步态世代跳过 + `Units` 热缓存单次查表 + `Islands` 按岛分桶 `AddRange`）；`AdaptiveParallelScheduler` 接管 `Batch<T>.prepare()` 去冗余 `_simple_list` 同步（保留 `Parallel.ForEach` 动态平衡）。**诚实淘汰 `cities_fast`（`TidesAndCities` 永久 `Transpiler` 阻塞）与 `panel_stats_fast`（LLC Cache Miss 瓶颈无稳定收益）**。
   - 更新完整使用说明 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) 与随 Mod 打包的离线网页版 `guide.html`（1:1 注释全部 **45** 项配置），保留 NML 配置面板与 F10 诊断窗口一键浏览器打开按钮。
-  - 离线 `dotnet build -c Release --no-incremental` **`0 Warning(s), 0 Error(s)`** 通过；**全矩阵实机验收全部 `trips=0`、零 SmoothWorldBox 异常**：
-    - 全默认 23 模块（6 号大人口 3 轮，`120FPS` 共存）：整帧均值 **`-26.4%`（`-8.96 ms`，P95 `-12.40 ms`）**，`redraw_mini_map` **`-93.8% ~ -94.4%`**，`check_dirty_meta_objects` **`-61.1% ~ -77.5%`**；
-    - **`1536×1536` 超大地图（`74k–89k` 建筑，2 轮）**：整帧均值 **`-45.7%`（`-9.77 ms`，`21.41 → 11.64 ms`，P95 `-13.95 ms`）**，`redraw_mini_map` **`-75.0% ~ -75.3%`**、`update_components` **`-97.8% ~ -98.0%`**、`map_layers_draw` **`-26.2% ~ -32.7%`**；
-    - **三方大 Mod 同开（`SWB + TidesAndCities + DiplomacyOverhaul Perf=ON + 120FPS`）**：6 号大人口均值 **`-19.5%`（`-5.05 ms`，P95 `-9.76 ms`）**（`minimap_dirty_upload` 保持 `Active` 且 `minimap -40.1% ~ -41.0%`），14 号小人口稳定 `120.0 FPS` 零负优化（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
+  - 离线 `dotnet build -c Release --no-incremental` **`0 Warning(s), 0 Error(s)`** 通过；**M1–M5 全矩阵实机验收全部 `trips=0`、零 SmoothWorldBox 异常**：
+    - 全默认 23 模块（6 号大人口 3 轮，`120FPS` 共存）：整帧均值 **`-27.7%`（`-9.17 ms`，P95 `-12.73 ms`）**，`SimZones -70.5% ~ -74.8%`、`MetaChain -58.0% ~ -61.7%`、`redraw_mini_map -94.3% ~ -94.6%`；
+    - **`1536×1536` 超大地图（`85k–95k` 建筑，2 轮）**：整帧均值 **`-32.1%`（`-5.43 ms`，`B` 绝对整帧降至 `11.45–11.49 ms`，P95 `-11.19 ms`）**，`map_layers_draw -42.0% ~ -44.4%`、`SimZones -71.8% ~ -74.1%`、`redraw_mini_map -72.9% ~ -76.7%`；
+    - **三方大 Mod 同开（`SWB + TidesAndCities + DiplomacyOverhaul Perf=ON + 120FPS`）**：6 号大人口均值 **`-17.6%`（`-4.78 ms`，P95 `-9.03 ms`）**（`SimZones -64.3% ~ -65.4%`、`MetaChain -38.2% ~ -40.2%`、`u10 -19.6% ~ -24.3%`），14 号小人口稳定 `120.0 FPS` 零负优化（详见 [docs/context/NOW.md](docs/context/NOW.md)）。
 - **使用说明与全部开关注释**：请直接阅读 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)，或在游戏内打开 NeoModLoader 的 SmoothWorldBox 配置面板点击顶部 **「打开使用说明（浏览器）」** 按钮。
 - **下一步**：收集三方大 Mod 组合长时游玩反馈并补测 `>15,000` 超大人口存档回归。
 

@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
-using System.Threading;
 using HarmonyLib;
 using SmoothWorldBox.Core;
 using UnityEngine;
@@ -20,6 +20,7 @@ namespace SmoothWorldBox.Pilots
 
         private static MethodInfo _defaultCheckFlipMethod;
         private static bool _defaultFlipLookedUp;
+        private static readonly Dictionary<ActorAsset, byte> AssetFlipModeCache = new Dictionary<ActorAsset, byte>(128);
 
         public static long FastCalls;
         public static long FastInterpCount;
@@ -76,6 +77,32 @@ namespace SmoothWorldBox.Pilots
         {
             _defaultCheckFlipMethod = null;
             _defaultFlipLookedUp = false;
+            AssetFlipModeCache.Clear();
+        }
+
+        private static byte ResolveAssetFlipMode(ActorAsset asset, MethodInfo defaultFlip)
+        {
+            if (AssetFlipModeCache.TryGetValue(asset, out byte mode))
+            {
+                return mode;
+            }
+
+            WorldAction cf = asset.check_flip;
+            if (cf == null)
+            {
+                mode = 2; // custom / null path -> vanilla checkFlip()
+            }
+            else if (defaultFlip != null && ReferenceEquals(cf.Method, defaultFlip))
+            {
+                mode = 1; // default always-true flip
+            }
+            else
+            {
+                mode = 2;
+            }
+
+            AssetFlipModeCache[asset] = mode;
+            return mode;
         }
 
         private static MethodInfo GetDefaultCheckFlipMethod()
@@ -105,7 +132,7 @@ namespace SmoothWorldBox.Pilots
             }
 
             skipped = false;
-            if (notSonic && a.beh_actor_target != null)
+            if (notSonic && a.beh_actor_target != null && !a.hasRangeAttack() && a.ai?.action != null && a.ai.action.calibrate_target_position)
             {
                 a.checkCalibrateTargetPosition();
             }
@@ -115,7 +142,6 @@ namespace SmoothWorldBox.Pilots
             float tx = nxt.x - cur.x;
             float ty = nxt.y - cur.y;
             float sqDist = tx * tx + ty * ty;
-            float dist = (float)Math.Sqrt(sqDist);
 
             float delta = a._current_combined_movement_speed * elapsed;
             if (delta < 0f)
@@ -123,6 +149,14 @@ namespace SmoothWorldBox.Pilots
                 delta = 0f;
             }
 
+            float sqDelta = delta * delta;
+            if (sqDist < sqDelta * 0.999f)
+            {
+                a.updateMovement(elapsed);
+                return false;
+            }
+
+            float dist = (float)Math.Sqrt(sqDist);
             if (dist < delta)
             {
                 a.updateMovement(elapsed);
@@ -132,8 +166,7 @@ namespace SmoothWorldBox.Pilots
             ActorAsset asset = a.asset;
             if (asset.can_flip)
             {
-                WorldAction cf = asset.check_flip;
-                if (cf != null && ReferenceEquals(cf.Method, defaultFlip))
+                if (ResolveAssetFlipMode(asset, defaultFlip) == 1)
                 {
                     a.flip = cur.x < nxt.x;
                 }
@@ -164,8 +197,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeySmoothMovementFast,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotSmoothMovementFast,
                     ModSettings.EffectiveSmoothMovementFast))
             {
                 return true;
@@ -192,6 +225,8 @@ namespace SmoothWorldBox.Pilots
                 long fastInterp = 0;
                 long crossHits = 0;
                 long skipped = 0;
+                ActorAsset lastAsset = null;
+                byte lastFlipMode = 0;
 
                 for (int i = 0; i < count; i++)
                 {
@@ -202,7 +237,7 @@ namespace SmoothWorldBox.Pilots
                         continue;
                     }
 
-                    if (notSonic && a.beh_actor_target != null)
+                    if (notSonic && a.beh_actor_target != null && !a.hasRangeAttack() && a.ai?.action != null && a.ai.action.calibrate_target_position)
                     {
                         a.checkCalibrateTargetPosition();
                     }
@@ -212,7 +247,6 @@ namespace SmoothWorldBox.Pilots
                     float tx = nxt.x - cur.x;
                     float ty = nxt.y - cur.y;
                     float sqDist = tx * tx + ty * ty;
-                    float dist = (float)Math.Sqrt(sqDist);
 
                     float delta = a._current_combined_movement_speed * elapsed;
                     if (delta < 0f)
@@ -220,6 +254,15 @@ namespace SmoothWorldBox.Pilots
                         delta = 0f;
                     }
 
+                    float sqDelta = delta * delta;
+                    if (sqDist < sqDelta * 0.999f)
+                    {
+                        crossHits++;
+                        a.updateMovement(elapsed);
+                        continue;
+                    }
+
+                    float dist = (float)Math.Sqrt(sqDist);
                     if (dist < delta)
                     {
                         crossHits++;
@@ -230,8 +273,19 @@ namespace SmoothWorldBox.Pilots
                     ActorAsset asset = a.asset;
                     if (asset.can_flip)
                     {
-                        WorldAction cf = asset.check_flip;
-                        if (cf != null && ReferenceEquals(cf.Method, defaultFlip))
+                        byte mode;
+                        if (ReferenceEquals(asset, lastAsset))
+                        {
+                            mode = lastFlipMode;
+                        }
+                        else
+                        {
+                            mode = ResolveAssetFlipMode(asset, defaultFlip);
+                            lastAsset = asset;
+                            lastFlipMode = mode;
+                        }
+
+                        if (mode == 1)
                         {
                             a.flip = cur.x < nxt.x;
                         }
@@ -255,10 +309,10 @@ namespace SmoothWorldBox.Pilots
                     fastInterp++;
                 }
 
-                Interlocked.Increment(ref FastCalls);
-                if (fastInterp > 0) Interlocked.Add(ref FastInterpCount, fastInterp);
-                if (crossHits > 0) Interlocked.Add(ref CrossFallbackCount, crossHits);
-                if (skipped > 0) Interlocked.Add(ref SkippedCount, skipped);
+                FastCalls++;
+                if (fastInterp > 0) FastInterpCount += fastInterp;
+                if (crossHits > 0) CrossFallbackCount += crossHits;
+                if (skipped > 0) SkippedCount += skipped;
                 return false;
             }
             catch (Exception ex)

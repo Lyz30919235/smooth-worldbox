@@ -191,8 +191,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeySimZonesUnits,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotSimZonesUnits,
                     ModSettings.EffectiveSimZonesUnits))
             {
                 return true;
@@ -210,7 +210,7 @@ namespace SmoothWorldBox.Pilots
                 int workers = ResolvePowerOfTwoWorkers(count);
                 if (count < ModSettings.MinParallelSimUnits || workers < 2)
                 {
-                    Interlocked.Increment(ref SerialFallbacks);
+                    SerialFallbacks++;
                     return true;
                 }
 
@@ -220,6 +220,7 @@ namespace SmoothWorldBox.Pilots
                 int mask = workers - 1;
                 bool peacefulMonsters = WorldLawLibrary.world_law_peaceful_monsters.isEnabled();
                 ParallelOptions options = World.world.parallel_options;
+                MapChunk[] chunksRef = World.world?.map_chunk_manager?.chunks;
 
                 // Phase 1: Parallel read-only scan, chunk-partition scatter, and conquest/danger pre-filter.
                 Parallel.For(0, workers, options, w =>
@@ -280,6 +281,10 @@ namespace SmoothWorldBox.Pilots
                     FastBuffer<WorldTile> clearTiles = _localClearTiles[p];
                     clearTiles.Count = 0;
 
+                    ChunkObjectContainer lastObj = null;
+                    long lastKingdomId = long.MinValue;
+                    List<Actor> lastUnitList = null;
+
                     for (int w = 0; w < workers; w++)
                     {
                         FastBuffer<ActorTileEntry> bucket = _buckets[w * workers + p];
@@ -290,12 +295,37 @@ namespace SmoothWorldBox.Pilots
                         {
                             ActorTileEntry entry = items[i];
                             WorldTile tile = entry.Tile;
+                            Actor actor = entry.Actor;
                             if (!tile.hasUnits())
                             {
                                 clearTiles.Add(tile);
                             }
-                            tile.addUnit(entry.Actor);
-                            entry.Chunk.objects.addActor(entry.Actor);
+                            tile.addUnit(actor);
+
+                            ChunkObjectContainer obj = entry.Chunk.objects;
+                            long kid = actor.kingdom.id;
+                            if (ReferenceEquals(obj, lastObj) && kid == lastKingdomId && lastUnitList != null)
+                            {
+                                lastUnitList.Add(actor);
+                                obj._total_units++;
+                                obj.units_all.Add(actor);
+                            }
+                            else if (SimZonesClearPilot.IsChunkSynced(chunksRef, entry.Chunk.id)
+                                && obj._dict_units.TryGetValue(kid, out List<Actor> unitList))
+                            {
+                                unitList.Add(actor);
+                                obj._total_units++;
+                                obj.units_all.Add(actor);
+                                lastObj = obj;
+                                lastKingdomId = kid;
+                                lastUnitList = unitList;
+                            }
+                            else
+                            {
+                                obj.addActor(actor);
+                                lastObj = null;
+                                lastUnitList = null;
+                            }
                         }
 
                         // Parallel zeroing keeps dead Actor/Tile refs out of static scratch between ticks.
@@ -355,7 +385,7 @@ namespace SmoothWorldBox.Pilots
 
                 LastUnitsProcessed = count;
                 LastWallMs = (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
-                Interlocked.Increment(ref ParallelRuns);
+                ParallelRuns++;
                 return false;
             }
             catch (Exception ex)

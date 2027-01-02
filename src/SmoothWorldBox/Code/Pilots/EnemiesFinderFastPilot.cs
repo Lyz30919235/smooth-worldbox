@@ -177,8 +177,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (ActiveContainers.Count == 0 && !FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyEnemiesFinderFast,
+            if (ActiveContainers.Count == 0 && !FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotEnemiesFinderFast,
                     ModSettings.EffectiveEnemiesFinderFast))
             {
                 return true;
@@ -225,8 +225,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyEnemiesFinderFast,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotEnemiesFinderFast,
                     ModSettings.EffectiveEnemiesFinderFast))
             {
                 return true;

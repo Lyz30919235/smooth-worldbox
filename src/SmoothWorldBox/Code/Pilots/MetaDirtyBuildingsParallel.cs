@@ -405,7 +405,7 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
             {
                 // Ensure the first rebuild after re-enabling performs a clean full sync.
                 _cityFullDirty = true;
@@ -510,7 +510,7 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMetaDirtyBuildings, ModSettings.EffectiveMetaDirtyBuildings))
             {
                 return true;
             }

@@ -777,8 +777,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyMetaDirtyUnitsFast,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotMetaDirtyUnitsFast,
                     ModSettings.EffectiveMetaDirtyUnitsFast))
             {
                 return true;

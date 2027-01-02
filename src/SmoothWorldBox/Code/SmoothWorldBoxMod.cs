@@ -133,7 +133,7 @@ namespace SmoothWorldBox
             AutoBenchmarkRunner.Initialize(folderPath);
 
             _harmonyGuard = new HarmonyGuard();
-            LogInfo("SmoothWorldBox v0.8.0 initialized (waiting for PostInit conflict scan).");
+            LogInfo("SmoothWorldBox v0.9.0 initialized (waiting for PostInit conflict scan).");
         }
 
         public override void PostInit()

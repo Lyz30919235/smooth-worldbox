@@ -2,9 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
-using System.Threading;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using HarmonyLib;
+using life.taxi;
 using SmoothWorldBox.Core;
 
 namespace SmoothWorldBox.Pilots
@@ -12,6 +13,8 @@ namespace SmoothWorldBox.Pilots
     public static class MetaUnitsAndHousesParallel
     {
         private const int ActorBatchSize = 512;
+        private const int ResidentBucketCount = 8;
+        private const int ResidentBucketMask = ResidentBucketCount - 1;
 
         private struct ValidResidentEntry
         {
@@ -28,14 +31,27 @@ namespace SmoothWorldBox.Pilots
         private sealed class HouseBatchResult
         {
             public readonly List<Actor> InvalidHome = new List<Actor>(16);
-            public readonly List<ValidResidentEntry> ValidResidents = new List<ValidResidentEntry>(256);
+            public readonly List<ValidResidentEntry>[] ResidentBuckets = CreateResidentBuckets();
             public readonly List<ValidBoatEntry> ValidBoats = new List<ValidBoatEntry>(8);
             public readonly List<Actor> InvalidInside = new List<Actor>(8);
+
+            private static List<ValidResidentEntry>[] CreateResidentBuckets()
+            {
+                List<ValidResidentEntry>[] arr = new List<ValidResidentEntry>[ResidentBucketCount];
+                for (int i = 0; i < ResidentBucketCount; i++)
+                {
+                    arr[i] = new List<ValidResidentEntry>(64);
+                }
+                return arr;
+            }
 
             public void Clear()
             {
                 InvalidHome.Clear();
-                ValidResidents.Clear();
+                for (int i = 0; i < ResidentBucketCount; i++)
+                {
+                    ResidentBuckets[i].Clear();
+                }
                 ValidBoats.Clear();
                 InvalidInside.Clear();
             }
@@ -57,8 +73,30 @@ namespace SmoothWorldBox.Pilots
             }
         }
 
+        private sealed class DestroyBatchResult
+        {
+            public readonly List<Actor> Actors = new List<Actor>(16);
+
+            public void Clear()
+            {
+                Actors.Clear();
+            }
+        }
+
         private static HouseBatchResult[] _houseBatches = Array.Empty<HouseBatchResult>();
+        private static readonly List<Building>[] _occupiedBuckets = CreateBuildingBuckets();
         private static PrepBatchResult[] _prepBatches = Array.Empty<PrepBatchResult>();
+        private static DestroyBatchResult[] _destroyBatches = Array.Empty<DestroyBatchResult>();
+
+        private static List<Building>[] CreateBuildingBuckets()
+        {
+            List<Building>[] arr = new List<Building>[ResidentBucketCount];
+            for (int i = 0; i < ResidentBucketCount; i++)
+            {
+                arr[i] = new List<Building>(256);
+            }
+            return arr;
+        }
 
         public static long HousesParallelRuns;
         public static long HousesSerialFallbacks;
@@ -68,6 +106,9 @@ namespace SmoothWorldBox.Pilots
         public static long PrepSerialFallbacks;
         public static double LastPrepWallMs;
 
+        public static long UnitsDestroyFastRuns;
+        public static long BuildingsDestroyFastRuns;
+
         public static void RegisterPatches(HarmonyGuard guard)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -75,6 +116,8 @@ namespace SmoothWorldBox.Pilots
 
             MethodInfo checkEventHouses = typeof(MapBox).GetMethod("checkEventHouses", flags, null, Type.EmptyTypes, null);
             MethodInfo prepareForMetaChecks = typeof(ActorManager).GetMethod("prepareForMetaChecks", flags, null, Type.EmptyTypes, null);
+            MethodInfo checkEventUnitsDestroy = typeof(MapBox).GetMethod("checkEventUnitsDestroy", flags, null, Type.EmptyTypes, null);
+            MethodInfo checkEventBuildingsDestroy = typeof(MapBox).GetMethod("checkEventBuildingsDestroy", flags, null, Type.EmptyTypes, null);
 
             MethodInfo checkHomeBuilding = typeof(Actor).GetMethod("checkHomeBuilding", flags, null, Type.EmptyTypes, null);
             MethodInfo clearHomeBuilding = typeof(Actor).GetMethod("clearHomeBuilding", flags, null, Type.EmptyTypes, null);
@@ -82,6 +125,7 @@ namespace SmoothWorldBox.Pilots
             MethodInfo actorIsAlive = typeof(Actor).GetMethod("isAlive", hierarchyFlags, null, Type.EmptyTypes, null);
             MethodInfo buildingIsUsable = typeof(Building).GetMethod("isUsable", flags, null, Type.EmptyTypes, null);
             MethodInfo buildingIsAbandoned = typeof(Building).GetMethod("isAbandoned", flags, null, Type.EmptyTypes, null);
+            MethodInfo buildingIsAlive = typeof(Building).GetMethod("isAlive", hierarchyFlags, null, Type.EmptyTypes, null);
 
             MethodInfo housesPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
                 nameof(CheckEventHousesPrefix),
@@ -89,11 +133,17 @@ namespace SmoothWorldBox.Pilots
             MethodInfo prepPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
                 nameof(PrepareForMetaChecksPrefix),
                 BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo unitsDestroyPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
+                nameof(CheckEventUnitsDestroyPrefix),
+                BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo bldgsDestroyPrefix = typeof(MetaUnitsAndHousesParallel).GetMethod(
+                nameof(CheckEventBuildingsDestroyPrefix),
+                BindingFlags.Static | BindingFlags.NonPublic);
 
             guard.RegisterFeaturePlan(new FeaturePatchPlan
             {
                 FeatureKey = FeatureCircuitBreaker.KeyMetaUnitsAndHouses,
-                Targets = new MethodBase[] { checkEventHouses, prepareForMetaChecks },
+                Targets = new MethodBase[] { checkEventHouses, prepareForMetaChecks, checkEventUnitsDestroy, checkEventBuildingsDestroy },
                 Companions = new MethodBase[]
                 {
                     checkHomeBuilding,
@@ -101,12 +151,15 @@ namespace SmoothWorldBox.Pilots
                     exitBuilding,
                     actorIsAlive,
                     buildingIsUsable,
-                    buildingIsAbandoned
+                    buildingIsAbandoned,
+                    buildingIsAlive
                 },
                 Specs = new[]
                 {
                     new PatchSpec { Target = checkEventHouses, Prefix = new HarmonyMethod(housesPrefix) },
-                    new PatchSpec { Target = prepareForMetaChecks, Prefix = new HarmonyMethod(prepPrefix) }
+                    new PatchSpec { Target = prepareForMetaChecks, Prefix = new HarmonyMethod(prepPrefix) },
+                    new PatchSpec { Target = checkEventUnitsDestroy, Prefix = new HarmonyMethod(unitsDestroyPrefix) },
+                    new PatchSpec { Target = checkEventBuildingsDestroy, Prefix = new HarmonyMethod(bldgsDestroyPrefix) }
                 },
                 IsUserEnabled = () => ModSettings.EnableMetaUnitsAndHouses,
                 OnHotDegraded = ClearScratch
@@ -119,9 +172,17 @@ namespace SmoothWorldBox.Pilots
             {
                 _houseBatches[i]?.Clear();
             }
+            for (int i = 0; i < ResidentBucketCount; i++)
+            {
+                _occupiedBuckets[i].Clear();
+            }
             for (int i = 0; i < _prepBatches.Length; i++)
             {
                 _prepBatches[i]?.Clear();
+            }
+            for (int i = 0; i < _destroyBatches.Length; i++)
+            {
+                _destroyBatches[i]?.Clear();
             }
         }
 
@@ -132,7 +193,7 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
             {
                 return true;
             }
@@ -158,26 +219,35 @@ namespace SmoothWorldBox.Pilots
                 int count = simpleList.Count;
                 if (count < ModSettings.MinParallelMetaActors)
                 {
-                    Interlocked.Increment(ref HousesSerialFallbacks);
+                    HousesSerialFallbacks++;
                     return true;
                 }
 
                 long t0 = Stopwatch.GetTimestamp();
 
+                // Partition occupied buildings by object hash so each bucket clears residents lock-free in Pass 2.
+                for (int b = 0; b < ResidentBucketCount; b++)
+                {
+                    _occupiedBuckets[b].Clear();
+                }
+
                 foreach (Building occupied_building in __instance.buildings.occupied_buildings)
                 {
-                    occupied_building.residents.Clear();
                     if (occupied_building.asset.docks)
                     {
                         occupied_building.component_docks.clearBoatCounter();
                     }
+                    int bucket = RuntimeHelpers.GetHashCode(occupied_building) & ResidentBucketMask;
+                    _occupiedBuckets[bucket].Add(occupied_building);
                 }
 
                 int batchCount = (count + ActorBatchSize - 1) / ActorBatchSize;
                 EnsureHouseBatches(batchCount);
                 HouseBatchResult[] batches = _houseBatches;
+                ParallelOptions options = __instance.parallel_options;
 
-                Parallel.For(0, batchCount, __instance.parallel_options, bIdx =>
+                // Pass 1: Parallel actor scan and hash-bucketed resident scatter.
+                Parallel.For(0, batchCount, options, bIdx =>
                 {
                     int beg = bIdx * ActorBatchSize;
                     int end = beg + ActorBatchSize;
@@ -220,7 +290,8 @@ namespace SmoothWorldBox.Pilots
                             }
                             else if (home.residents != null && actor.data != null)
                             {
-                                res.ValidResidents.Add(new ValidResidentEntry
+                                int bucket = RuntimeHelpers.GetHashCode(home) & ResidentBucketMask;
+                                res.ResidentBuckets[bucket].Add(new ValidResidentEntry
                                 {
                                     Residents = home.residents,
                                     ActorId = actor.data.id
@@ -236,6 +307,31 @@ namespace SmoothWorldBox.Pilots
                     }
                 });
 
+                // Pass 2: Lock-free parallel Clear() + exact-order Add() per disjoint building hash bucket.
+                Parallel.For(0, ResidentBucketCount, options, bucket =>
+                {
+                    List<Building> occList = _occupiedBuckets[bucket];
+                    int occCount = occList.Count;
+                    for (int i = 0; i < occCount; i++)
+                    {
+                        occList[i].residents.Clear();
+                    }
+                    occList.Clear();
+
+                    for (int bIdx = 0; bIdx < batchCount; bIdx++)
+                    {
+                        List<ValidResidentEntry> vr = batches[bIdx].ResidentBuckets[bucket];
+                        int vrCount = vr.Count;
+                        for (int i = 0; i < vrCount; i++)
+                        {
+                            ValidResidentEntry entry = vr[i];
+                            entry.Residents.Add(entry.ActorId);
+                        }
+                        vr.Clear();
+                    }
+                });
+
+                // Pass 3: Rare main-thread side effects in exact vanilla actor order.
                 for (int bIdx = 0; bIdx < batchCount; bIdx++)
                 {
                     HouseBatchResult res = batches[bIdx];
@@ -249,15 +345,6 @@ namespace SmoothWorldBox.Pilots
                         a.changeHappiness("just_lost_house");
                     }
                     invHome.Clear();
-
-                    List<ValidResidentEntry> validResidents = res.ValidResidents;
-                    int vrCount = validResidents.Count;
-                    for (int i = 0; i < vrCount; i++)
-                    {
-                        ValidResidentEntry entry = validResidents[i];
-                        entry.Residents.Add(entry.ActorId);
-                    }
-                    validResidents.Clear();
 
                     List<ValidBoatEntry> validBoats = res.ValidBoats;
                     int vbCount = validBoats.Count;
@@ -283,8 +370,224 @@ namespace SmoothWorldBox.Pilots
 
                 long t1 = Stopwatch.GetTimestamp();
                 LastHousesWallMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
-                Interlocked.Increment(ref HousesParallelRuns);
+                HousesParallelRuns++;
 
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Exception root = ex is AggregateException ae && ae.InnerException != null ? ae.InnerException : ex;
+                FeatureCircuitBreaker.Trip(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, root);
+                ClearScratch();
+                return true;
+            }
+        }
+
+        private static bool CheckEventUnitsDestroyPrefix(MapBox __instance, bool __runOriginal)
+        {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
+            {
+                return true;
+            }
+
+            if (__instance == null || __instance.units == null)
+            {
+                return true;
+            }
+
+            if (!__instance.units.event_destroy)
+            {
+                return false;
+            }
+
+            try
+            {
+                List<Actor> simpleList = __instance.units.getSimpleList();
+                int count = simpleList.Count;
+                __instance.units.event_destroy = false;
+
+                if (count < ModSettings.MinParallelMetaActors || __instance.parallel_options == null)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        Actor unit = simpleList[i];
+                        if (unit.beh_actor_target != null && !unit.beh_actor_target.isAlive())
+                        {
+                            unit.beh_actor_target = null;
+                        }
+                        if (unit.attackedBy != null && !unit.attackedBy.isAlive())
+                        {
+                            unit.attackedBy = null;
+                        }
+                        if (unit.hasLover() && !unit.lover.isAlive())
+                        {
+                            unit.lover.lover = null;
+                            unit.lover = null;
+                        }
+                    }
+                    TaxiManager.removeDeadUnits();
+                    UnitsDestroyFastRuns++;
+                    return false;
+                }
+
+                int batchCount = (count + ActorBatchSize - 1) / ActorBatchSize;
+                EnsureDestroyBatches(batchCount);
+                DestroyBatchResult[] batches = _destroyBatches;
+
+                Parallel.For(0, batchCount, __instance.parallel_options, bIdx =>
+                {
+                    int beg = bIdx * ActorBatchSize;
+                    int end = beg + ActorBatchSize;
+                    if (end > count) end = count;
+
+                    DestroyBatchResult res = batches[bIdx];
+                    res.Clear();
+
+                    for (int i = beg; i < end; i++)
+                    {
+                        Actor unit = simpleList[i];
+                        if ((unit.beh_actor_target != null && !unit.beh_actor_target.isAlive())
+                            || (unit.attackedBy != null && !unit.attackedBy.isAlive())
+                            || (unit.hasLover() && !unit.lover.isAlive()))
+                        {
+                            res.Actors.Add(unit);
+                        }
+                    }
+                });
+
+                for (int bIdx = 0; bIdx < batchCount; bIdx++)
+                {
+                    List<Actor> list = batches[bIdx].Actors;
+                    int c = list.Count;
+                    for (int i = 0; i < c; i++)
+                    {
+                        Actor unit = list[i];
+                        if (unit.beh_actor_target != null && !unit.beh_actor_target.isAlive())
+                        {
+                            unit.beh_actor_target = null;
+                        }
+                        if (unit.attackedBy != null && !unit.attackedBy.isAlive())
+                        {
+                            unit.attackedBy = null;
+                        }
+                        if (unit.hasLover() && !unit.lover.isAlive())
+                        {
+                            unit.lover.lover = null;
+                            unit.lover = null;
+                        }
+                    }
+                    list.Clear();
+                }
+
+                TaxiManager.removeDeadUnits();
+                UnitsDestroyFastRuns++;
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Exception root = ex is AggregateException ae && ae.InnerException != null ? ae.InnerException : ex;
+                FeatureCircuitBreaker.Trip(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, root);
+                ClearScratch();
+                return true;
+            }
+        }
+
+        private static bool CheckEventBuildingsDestroyPrefix(MapBox __instance, bool __runOriginal)
+        {
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
+            {
+                return true;
+            }
+
+            if (__instance == null || __instance.buildings == null || __instance.units == null)
+            {
+                return true;
+            }
+
+            if (!__instance.buildings.event_destroy)
+            {
+                return false;
+            }
+
+            try
+            {
+                List<Actor> simpleList = __instance.units.getSimpleList();
+                int count = simpleList.Count;
+
+                if (count < ModSettings.MinParallelMetaActors || __instance.parallel_options == null)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        Actor actor = simpleList[i];
+                        if (actor.beh_building_target != null && !actor.beh_building_target.isAlive())
+                        {
+                            actor.beh_building_target = null;
+                        }
+                        if (actor.attackedBy != null && !actor.attackedBy.isAlive())
+                        {
+                            actor.attackedBy = null;
+                        }
+                    }
+                    __instance.buildings.event_destroy = false;
+                    BuildingsDestroyFastRuns++;
+                    return false;
+                }
+
+                int batchCount = (count + ActorBatchSize - 1) / ActorBatchSize;
+                EnsureDestroyBatches(batchCount);
+                DestroyBatchResult[] batches = _destroyBatches;
+
+                Parallel.For(0, batchCount, __instance.parallel_options, bIdx =>
+                {
+                    int beg = bIdx * ActorBatchSize;
+                    int end = beg + ActorBatchSize;
+                    if (end > count) end = count;
+
+                    DestroyBatchResult res = batches[bIdx];
+                    res.Clear();
+
+                    for (int i = beg; i < end; i++)
+                    {
+                        Actor actor = simpleList[i];
+                        if ((actor.beh_building_target != null && !actor.beh_building_target.isAlive())
+                            || (actor.attackedBy != null && !actor.attackedBy.isAlive()))
+                        {
+                            res.Actors.Add(actor);
+                        }
+                    }
+                });
+
+                for (int bIdx = 0; bIdx < batchCount; bIdx++)
+                {
+                    List<Actor> list = batches[bIdx].Actors;
+                    int c = list.Count;
+                    for (int i = 0; i < c; i++)
+                    {
+                        Actor actor = list[i];
+                        if (actor.beh_building_target != null && !actor.beh_building_target.isAlive())
+                        {
+                            actor.beh_building_target = null;
+                        }
+                        if (actor.attackedBy != null && !actor.attackedBy.isAlive())
+                        {
+                            actor.attackedBy = null;
+                        }
+                    }
+                    list.Clear();
+                }
+
+                __instance.buildings.event_destroy = false;
+                BuildingsDestroyFastRuns++;
                 return false;
             }
             catch (Exception ex)
@@ -303,7 +606,7 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMetaUnitsAndHouses, ModSettings.EffectiveMetaUnitsAndHouses))
             {
                 return true;
             }
@@ -319,7 +622,7 @@ namespace SmoothWorldBox.Pilots
                 int count = simpleList.Count;
                 if (count < ModSettings.MinParallelMetaActors)
                 {
-                    Interlocked.Increment(ref PrepSerialFallbacks);
+                    PrepSerialFallbacks++;
                     return true;
                 }
 
@@ -411,7 +714,7 @@ namespace SmoothWorldBox.Pilots
 
                 long t1 = Stopwatch.GetTimestamp();
                 LastPrepWallMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
-                Interlocked.Increment(ref PrepParallelRuns);
+                PrepParallelRuns++;
 
                 return false;
             }
@@ -448,6 +751,20 @@ namespace SmoothWorldBox.Pilots
                 for (int i = oldLen; i < newLen; i++)
                 {
                     _prepBatches[i] = new PrepBatchResult();
+                }
+            }
+        }
+
+        private static void EnsureDestroyBatches(int batchCount)
+        {
+            if (_destroyBatches.Length < batchCount)
+            {
+                int oldLen = _destroyBatches.Length;
+                int newLen = Math.Max(batchCount, Math.Max(16, oldLen * 2));
+                Array.Resize(ref _destroyBatches, newLen);
+                for (int i = oldLen; i < newLen; i++)
+                {
+                    _destroyBatches[i] = new DestroyBatchResult();
                 }
             }
         }

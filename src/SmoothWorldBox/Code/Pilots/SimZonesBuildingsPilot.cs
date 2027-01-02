@@ -118,8 +118,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeySimZonesBuildings,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotSimZonesBuildings,
                     ModSettings.EffectiveSimZonesBuildings))
             {
                 return true;

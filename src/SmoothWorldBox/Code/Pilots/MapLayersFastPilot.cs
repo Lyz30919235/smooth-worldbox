@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Threading;
 using HarmonyLib;
 using SmoothWorldBox.Core;
+using Unity.Collections;
 using UnityEngine;
 
 namespace SmoothWorldBox.Pilots
@@ -31,6 +31,7 @@ namespace SmoothWorldBox.Pilots
         public static long ZeroChangeSkips;
         public static long SparseUploads;
         public static long SubRectUploads;
+        public static long RawSparseUploads;
         public static long FullUploads;
 
         public static void RegisterPatches(HarmonyGuard guard)
@@ -89,12 +90,45 @@ namespace SmoothWorldBox.Pilots
             if (y > maxY) maxY = y;
         }
 
+        internal static bool TryUploadRawDirtyIds(Texture2D tex, Color32[] pixels, int[] dirtyIds, int dirtyCount)
+        {
+            if (tex == null || pixels == null || dirtyIds == null || dirtyCount <= 0)
+            {
+                return false;
+            }
+
+            if (tex.format != TextureFormat.RGBA32 || tex.mipmapCount > 1 || !tex.isReadable)
+            {
+                return false;
+            }
+
+            NativeArray<Color32> raw = tex.GetRawTextureData<Color32>();
+            int rawLen = raw.Length;
+            int pLen = pixels.Length;
+            if (rawLen != pLen)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < dirtyCount; i++)
+            {
+                int id = dirtyIds[i];
+                if ((uint)id < (uint)rawLen)
+                {
+                    raw[id] = pixels[id];
+                }
+            }
+
+            tex.Apply(false);
+            return true;
+        }
+
         internal static void UploadChangedTiles(MapLayer layer, int minX, int minY, int maxX, int maxY)
         {
             int changedCount = ChangedTiles.Count;
             if (changedCount == 0)
             {
-                Interlocked.Increment(ref ZeroChangeSkips);
+                ZeroChangeSkips++;
                 return;
             }
 
@@ -106,11 +140,11 @@ namespace SmoothWorldBox.Pilots
             if (tex == null || pixels == null || w <= 0 || h <= 0 || pixels.Length < (long)w * h)
             {
                 layer.updatePixels();
-                Interlocked.Increment(ref FullUploads);
+                FullUploads++;
                 return;
             }
 
-            // Unity Texture2D.SetPixels32 with mipChain=false supports exact sparse & sub-rect uploads.
+            // Unity Texture2D.SetPixels32 / GetRawTextureData with mipChain=false supports exact sparse & sub-rect uploads.
             if (tex.mipmapCount <= 1)
             {
                 if (changedCount <= SparseThreshold)
@@ -128,7 +162,7 @@ namespace SmoothWorldBox.Pilots
                         }
                     }
                     tex.Apply(false);
-                    Interlocked.Increment(ref SparseUploads);
+                    SparseUploads++;
                     return;
                 }
 
@@ -156,7 +190,27 @@ namespace SmoothWorldBox.Pilots
 
                         tex.SetPixels32(minX, minY, bw, bh, buf);
                         tex.Apply(false);
-                        Interlocked.Increment(ref SubRectUploads);
+                        SubRectUploads++;
+                        return;
+                    }
+                }
+
+                if (tex.format == TextureFormat.RGBA32 && tex.isReadable)
+                {
+                    NativeArray<Color32> raw = tex.GetRawTextureData<Color32>();
+                    int rawLen = raw.Length;
+                    if (rawLen == pixels.Length)
+                    {
+                        for (int i = 0; i < changedCount; i++)
+                        {
+                            int id = ChangedTiles[i].data.tile_id;
+                            if ((uint)id < (uint)rawLen)
+                            {
+                                raw[id] = pixels[id];
+                            }
+                        }
+                        tex.Apply(false);
+                        RawSparseUploads++;
                         return;
                     }
                 }
@@ -164,13 +218,13 @@ namespace SmoothWorldBox.Pilots
 
             tex.SetPixels32(pixels);
             tex.Apply(false);
-            Interlocked.Increment(ref FullUploads);
+            FullUploads++;
         }
 
         private static bool FlashPrefix(PixelFlashEffects __instance, float pElapsed, bool __runOriginal)
         {
             if (!__runOriginal) return false;
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMapLayersFast, ModSettings.EffectiveMapLayersFast))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMapLayersFast, ModSettings.EffectiveMapLayersFast))
                 return true;
 
             try
@@ -239,7 +293,7 @@ namespace SmoothWorldBox.Pilots
         private static bool LavaPrefix(LavaLayer __instance, bool __runOriginal)
         {
             if (!__runOriginal) return false;
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMapLayersFast, ModSettings.EffectiveMapLayersFast))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMapLayersFast, ModSettings.EffectiveMapLayersFast))
                 return true;
 
             try
@@ -331,7 +385,7 @@ namespace SmoothWorldBox.Pilots
         private static bool BurnedPrefix(BurnedTilesLayer __instance, float pElapsed, bool __runOriginal)
         {
             if (!__runOriginal) return false;
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMapLayersFast, ModSettings.EffectiveMapLayersFast))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMapLayersFast, ModSettings.EffectiveMapLayersFast))
                 return true;
 
             try
@@ -380,7 +434,7 @@ namespace SmoothWorldBox.Pilots
         private static bool FirePrefix(FireLayer __instance, float pElapsed, bool __runOriginal)
         {
             if (!__runOriginal) return false;
-            if (!FeatureCircuitBreaker.IsRunnable(FeatureCircuitBreaker.KeyMapLayersFast, ModSettings.EffectiveMapLayersFast))
+            if (!FeatureCircuitBreaker.IsRunnableFast(FeatureCircuitBreaker.SlotMapLayersFast, ModSettings.EffectiveMapLayersFast))
                 return true;
 
             try

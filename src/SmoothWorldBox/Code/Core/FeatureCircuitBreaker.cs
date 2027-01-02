@@ -52,9 +52,102 @@ namespace SmoothWorldBox.Core
         public const string KeyMinimapDirtyUpload = "minimap_dirty_upload";
         public const string KeyAdaptiveFps = "adaptive_fps_unlock";
 
+        // Lock-free fast runnable slot IDs for hot per-frame / per-batch pilots.
+        public const int SlotAdaptiveParallel = 0;
+        public const int SlotChunkBatches = 1;
+        public const int SlotRegionPathCache = 2;
+        public const int SlotMetaDirtyBuildings = 3;
+        public const int SlotMetaUnitsAndHouses = 4;
+        public const int SlotSimZonesBuildings = 5;
+        public const int SlotSimZonesUnits = 6;
+        public const int SlotSimZonesClear = 7;
+        public const int SlotSimZonesIslands = 8;
+        public const int SlotMapEdgesRedraw = 9;
+        public const int SlotMapUnitLayer = 10;
+        public const int SlotQsFamilyIcons = 11;
+        public const int SlotQsFavoriteItems = 12;
+        public const int SlotActorsFillVisible = 13;
+        public const int SlotFavSwitcherScan = 14;
+        public const int SlotMetaHistory = 15;
+        public const int SlotEnemiesFinderFast = 16;
+        public const int SlotActorTileActionFast = 17;
+        public const int SlotStatusUpdateFast = 18;
+        public const int SlotBuildingsComponentsFast = 19;
+        public const int SlotSmoothMovementFast = 20;
+        public const int SlotMetaDirtyUnitsFast = 21;
+        public const int SlotMapLayersFast = 22;
+        public const int SlotMinimapDirtyUpload = 23;
+        public const int SlotAdaptiveFps = 24;
+        private const int SlotCapacity = 64;
+
         private static readonly object SyncLock = new object();
         private static readonly Dictionary<string, FeatureRecord> Records = new Dictionary<string, FeatureRecord>();
         private static readonly List<FeatureRecord> OrderedRecords = new List<FeatureRecord>();
+        private static readonly Dictionary<string, int> KeyToSlot = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly bool[] FastRunnable = new bool[SlotCapacity];
+        private static int _nextDynamicSlot = 25;
+
+        private static int GetOrAssignSlotLocked(string key)
+        {
+            if (KeyToSlot.TryGetValue(key, out int existing))
+            {
+                return existing;
+            }
+
+            int slot = ResolveStaticSlot(key);
+            if (slot < 0)
+            {
+                slot = _nextDynamicSlot < SlotCapacity ? _nextDynamicSlot++ : -1;
+            }
+            if (slot >= 0)
+            {
+                KeyToSlot[key] = slot;
+            }
+            return slot;
+        }
+
+        private static int ResolveStaticSlot(string key)
+        {
+            switch (key)
+            {
+                case KeyAdaptiveParallel: return SlotAdaptiveParallel;
+                case KeyChunkBatches: return SlotChunkBatches;
+                case KeyRegionPathCache: return SlotRegionPathCache;
+                case KeyMetaDirtyBuildings: return SlotMetaDirtyBuildings;
+                case KeyMetaUnitsAndHouses: return SlotMetaUnitsAndHouses;
+                case KeySimZonesBuildings: return SlotSimZonesBuildings;
+                case KeySimZonesUnits: return SlotSimZonesUnits;
+                case KeySimZonesClear: return SlotSimZonesClear;
+                case KeySimZonesIslands: return SlotSimZonesIslands;
+                case KeyMapEdgesRedraw: return SlotMapEdgesRedraw;
+                case KeyMapUnitLayer: return SlotMapUnitLayer;
+                case KeyQsFamilyIcons: return SlotQsFamilyIcons;
+                case KeyQsFavoriteItems: return SlotQsFavoriteItems;
+                case KeyActorsFillVisible: return SlotActorsFillVisible;
+                case KeyFavSwitcherScan: return SlotFavSwitcherScan;
+                case KeyMetaHistory: return SlotMetaHistory;
+                case KeyEnemiesFinderFast: return SlotEnemiesFinderFast;
+                case KeyActorTileActionFast: return SlotActorTileActionFast;
+                case KeyStatusUpdateFast: return SlotStatusUpdateFast;
+                case KeyBuildingsComponentsFast: return SlotBuildingsComponentsFast;
+                case KeySmoothMovementFast: return SlotSmoothMovementFast;
+                case KeyMetaDirtyUnitsFast: return SlotMetaDirtyUnitsFast;
+                case KeyMapLayersFast: return SlotMapLayersFast;
+                case KeyMinimapDirtyUpload: return SlotMinimapDirtyUpload;
+                case KeyAdaptiveFps: return SlotAdaptiveFps;
+                default: return -1;
+            }
+        }
+
+        private static void UpdateFastRunnableLocked(string key, FeatureStatus status)
+        {
+            if (KeyToSlot.TryGetValue(key, out int slot) && (uint)slot < (uint)FastRunnable.Length)
+            {
+                bool runnable = status != FeatureStatus.DegradedByConflict
+                    && status != FeatureStatus.TrippedByException;
+                System.Threading.Volatile.Write(ref FastRunnable[slot], runnable);
+            }
+        }
 
         public static void Register(string key, string displayNameEn, string displayNameZh)
         {
@@ -76,6 +169,8 @@ namespace SmoothWorldBox.Core
                 };
                 Records[key] = rec;
                 OrderedRecords.Add(rec);
+                GetOrAssignSlotLocked(key);
+                UpdateFastRunnableLocked(key, rec.Status);
             }
         }
 
@@ -95,6 +190,7 @@ namespace SmoothWorldBox.Core
                 }
 
                 rec.Status = status;
+                UpdateFastRunnableLocked(key, rec.Status);
             }
         }
 
@@ -108,6 +204,7 @@ namespace SmoothWorldBox.Core
                     if (rec.Status == FeatureStatus.Inactive)
                     {
                         rec.Status = FeatureStatus.Active;
+                        UpdateFastRunnableLocked(key, rec.Status);
                     }
                 }
             }
@@ -139,6 +236,7 @@ namespace SmoothWorldBox.Core
                 {
                     rec.Status = FeatureStatus.DegradedByConflict;
                     rec.ConflictDetails = details;
+                    UpdateFastRunnableLocked(key, rec.Status);
                     shouldLog = true;
                 }
             }
@@ -165,6 +263,7 @@ namespace SmoothWorldBox.Core
                 {
                     rec.ConflictDetails = string.Empty;
                     rec.Status = userEnabled ? FeatureStatus.Active : FeatureStatus.DisabledByUser;
+                    UpdateFastRunnableLocked(key, rec.Status);
                     restored = rec.Status;
                     patchCount = rec.AppliedPatchCount;
                     changed = true;
@@ -193,6 +292,7 @@ namespace SmoothWorldBox.Core
                 if (rec.Status != FeatureStatus.TrippedByException)
                 {
                     rec.Status = FeatureStatus.TrippedByException;
+                    UpdateFastRunnableLocked(key, rec.Status);
                     shouldLog = true;
                 }
             }
@@ -201,6 +301,21 @@ namespace SmoothWorldBox.Core
             {
                 SmoothWorldBoxMod.LogError($"[CircuitBreaker] Feature '{key}' tripped and fell back to vanilla: {message}");
             }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static bool IsRunnableFast(int slotId, bool userEnabled)
+        {
+            return userEnabled
+                && (uint)slotId < (uint)FastRunnable.Length
+                && System.Threading.Volatile.Read(ref FastRunnable[slotId]);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static bool IsDegradedOrTrippedFast(int slotId)
+        {
+            return (uint)slotId >= (uint)FastRunnable.Length
+                || !System.Threading.Volatile.Read(ref FastRunnable[slotId]);
         }
 
         public static bool IsRunnable(string key, bool userEnabled)
@@ -267,6 +382,7 @@ namespace SmoothWorldBox.Core
                 {
                     rec.Status = rec.AppliedPatchCount > 0 ? FeatureStatus.Active : FeatureStatus.Inactive;
                     rec.LastError = string.Empty;
+                    UpdateFastRunnableLocked(key, rec.Status);
                 }
             }
         }
@@ -301,6 +417,12 @@ namespace SmoothWorldBox.Core
             {
                 Records.Clear();
                 OrderedRecords.Clear();
+                KeyToSlot.Clear();
+                _nextDynamicSlot = 25;
+                for (int i = 0; i < FastRunnable.Length; i++)
+                {
+                    System.Threading.Volatile.Write(ref FastRunnable[i], false);
+                }
             }
         }
     }

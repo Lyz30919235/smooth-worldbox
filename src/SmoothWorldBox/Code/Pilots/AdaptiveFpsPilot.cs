@@ -79,8 +79,8 @@ namespace SmoothWorldBox.Pilots
 
         public static void OnUpdate()
         {
-            bool runnable = FeatureCircuitBreaker.IsRunnable(
-                FeatureCircuitBreaker.KeyAdaptiveFps,
+            bool runnable = FeatureCircuitBreaker.IsRunnableFast(
+                FeatureCircuitBreaker.SlotAdaptiveFps,
                 ModSettings.EnableAdaptiveFps);
 
             if (!runnable)

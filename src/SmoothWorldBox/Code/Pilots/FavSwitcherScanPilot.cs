@@ -98,8 +98,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyFavSwitcherScan,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotFavSwitcherScan,
                     ModSettings.EffectiveFavSwitcherScan))
             {
                 return true;
@@ -191,8 +191,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyFavSwitcherScan,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotFavSwitcherScan,
                     ModSettings.EffectiveFavSwitcherScan))
             {
                 return true;

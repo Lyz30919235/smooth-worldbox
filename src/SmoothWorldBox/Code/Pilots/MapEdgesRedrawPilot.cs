@@ -283,8 +283,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyMapEdgesRedraw,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotMapEdgesRedraw,
                     ModSettings.EffectiveMapEdgesRedraw))
             {
                 return true;

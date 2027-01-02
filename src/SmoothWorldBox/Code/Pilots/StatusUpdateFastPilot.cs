@@ -135,8 +135,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyStatusUpdateFast,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotStatusUpdateFast,
                     ModSettings.EffectiveStatusUpdateFast))
             {
                 return true;

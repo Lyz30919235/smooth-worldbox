@@ -105,8 +105,8 @@ namespace SmoothWorldBox.Pilots
                 return false;
             }
 
-            if (!FeatureCircuitBreaker.IsRunnable(
-                    FeatureCircuitBreaker.KeyQsFamilyIcons,
+            if (!FeatureCircuitBreaker.IsRunnableFast(
+                    FeatureCircuitBreaker.SlotQsFamilyIcons,
                     ModSettings.EffectiveQsFamilyIcons))
             {
                 return true;
